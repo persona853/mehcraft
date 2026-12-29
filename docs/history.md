@@ -15,6 +15,7 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 27 Dec 17:03 | own renderer for everything | **9.5 to 11.3 FPS**, first monster killed |
 | 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **25 FPS** at its best, **10 to 15** while exploring and swimming |
 | 29 Dec | memory: start small, grow when needed | about 65 MB less (cloud), fewer long pauses |
+| 29 Dec | Mehcraft Full: own account through Prism Launcher | the whole chain works in the cloud, sign-in not tested yet |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, 10 FPS, 20 FPS (not everywhere yet).
 

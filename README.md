@@ -31,6 +31,8 @@ The first start downloads Minecraft from Mojang (about 200 MB) and prepares it, 
 
 Something wrong? See [docs/problems.md](docs/problems.md).
 
+**You own Minecraft?** Then there is [Mehcraft Full](docs/full.md): your own account, no time limit, all worlds. The sign-in is done by [Prism Launcher](https://prismlauncher.org), thank you!
+
 ## How can this work?
 
 Three things were in the way, and each got its own answer:
@@ -49,7 +51,7 @@ The game comes from Mojang's own servers, onto your own computer, and runs in de
 
 | | |
 |---|---|
-| `go` `icon` `why` `err` | small scripts for Meh: update and start, desktop icon, why did it stop, why did the world not open |
+| `go` `full` `icon` `why` `err` | small scripts for Meh: update and start, install the Full version, desktop icon, why did it stop, why did the world not open |
 | `mehcraft.tgz` `sum` | the package that `go` installs, and its checksum |
 | `java.txz` | Meh's own Java, ready to use |
 | `java/` | the changes to Java and the script that builds it |

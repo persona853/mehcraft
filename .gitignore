@@ -21,3 +21,5 @@ assets/
 /mehpatch.jar
 __pycache__/
 *.log
+/pkg2/mehcraft-game/prism/
+accounts.json

@@ -3,6 +3,8 @@
 #   sh start.sh          the fast way: the menu first, everything else when you open a world
 #   sh start.sh normal   the game loads like it always does (slow)
 cd "$(dirname "$0")" || exit 1
+# full.sh comes in here with the player's name and sign-in. Everybody else plays the demo.
+if [ "$1" = full ]; then shift; [ $# -ge 6 ] || exit 1; WHO=full; else WHO=demo; fi
 HERE=$PWD; G=$HERE/game; mkdir -p "$G/run/tmp"
 JAVA=${MEHJAVA:-/usr/lib/jvm/java-25-openjdk-i386/bin/java}
 [ -x "$JAVA" ] || { echo "Java 25 is missing: sudo apt install openjdk-25-jre-headless"; exit 1; }
@@ -62,8 +64,8 @@ fi
 if [ -s "$A" ]; then CDS="-XX:SharedArchiveFile=$A"; echo "[4] Starting, with the saved classes"
 else CDS="-XX:ArchiveClassesAtExit=$A.new"; rm -f "$A.new"; echo "[4] Starting slowly. Close it with Quit Game and wait for DONE: Meh saves the classes for next time."; fi
 export LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
-: > run/out.log; rm -f run/crash-reports/*; T=$(date +%s)
-(cd run && exec "$RUN" $OPTS $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --username Meh --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --uuid 00000000000000000000000000000000 --accessToken 0 --versionType release --demo --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
+: > run/out.log; rm -f run/crash-reports/*; T=$(date +%s); [ "$1" = normal ] && shift; [ $WHO = demo ] && set -- --username Meh --uuid 00000000000000000000000000000000 --accessToken 0 --demo
+(cd run && exec "$RUN" $OPTS $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
 P=$!
 # The logo is drawn without a graphics chip and used to steal half the processor from the loading.
 # The loading thread is born from the logo thread, so this has to wait until it exists.

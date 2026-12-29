@@ -10,4 +10,4 @@ get mehcraft.sum sum
 [ "$(sha256sum mehcraft.tgz | cut -c1-16)" = "$(cat mehcraft.sum)" ] || { echo "the file is damaged, try again"; exit 1; }
 tar xzf mehcraft.tgz 2>/dev/null || { echo "could not unpack"; exit 1; }
 sync
-exec sh mehcraft-game/start.sh
+[ -n "$NOSTART" ] || exec sh mehcraft-game/start.sh
