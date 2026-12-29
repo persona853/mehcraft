@@ -30,7 +30,7 @@
 #include <time.h>
 static double ck(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static double tsum[16]; static int tcnt[16]; typedef struct { int k; double t; } Tm; static void tend(Tm *t) { tsum[t->k] += ck() - t->t; tcnt[t->k]++; }
-static void tprint(void) { static double last; static const char *nm[] = {"land","shape","clear","show","tex","begin","scene","no","flush","ubo+att"}; int i; if (ck() - last < 10000) return; last = ck(); fprintf(stderr, "@@"); for (i = 0; i < 10; i++) { fprintf(stderr, " %s %.2f/%d", nm[i], tcnt[3] ? tsum[i] / tcnt[3] : 0, tcnt[3] ? tcnt[i] / tcnt[3] : 0); } fprintf(stderr, " pics %d\n", tcnt[3]); memset(tsum, 0, sizeof tsum); memset(tcnt, 0, sizeof tcnt); }
+static void tprint(void) { static double last; static const char *nm[] = {"land","shape","clear","show","tex","begin","scene","no","flush","ubo+att","","","","again"}; int i; if (ck() - last < 10000) return; last = ck(); fprintf(stderr, "@@"); for (i = 0; i < 14; i++) { fprintf(stderr, " %s %.2f/%d", nm[i], tcnt[3] ? tsum[i] / tcnt[3] : 0, tcnt[3] ? tcnt[i] / tcnt[3] : 0); } fprintf(stderr, " pics %d\n", tcnt[3]); memset(tsum, 0, sizeof tsum); memset(tcnt, 0, sizeof tcnt); }
 #define TIMER(K) Tm tm_ __attribute__((cleanup(tend))) = { K, ck() };
 #else
 #define TIMER(K)
@@ -80,11 +80,13 @@ static void touch(int id) { int i; for (i = 0; i < ntx; i++) if (tx[i].id == id)
 /* ---- the picture being painted. Ct: which OpenGL texture it stands for, Cv: ours is good, Cd: ours is newer ---- */
 static u32 *col; static float *dep; static int W, H, Ct, Cv, Cd;
 static struct { int t, v, d; float *b; } Z[2]; static int zi;
+/* how many land layers are in the picture since the depth was emptied, and nothing else that has depth. -1: something else came in between */
+static int seq = -1;
 /* OpenGL gets our newer picture (flushC) or depth (flushZ). Slow: the goal is zero of these per picture */
 static void flushC(void) { if (Cv && Cd) { pixIn(); p_glTextureSubImage2D(Ct, 0, 0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, col); pixOut(); } Cd = 0; }
 static void flushZ(int i) { if (Z[i].v && Z[i].d) { pixIn(); p_glTextureSubImage2D(Z[i].t, 0, 0, 0, W, H, GL_DEPTH_COMPONENT, GL_FLOAT, Z[i].b); pixOut(); } Z[i].d = 0; }
 static void flushAll(void) { flushC(); flushZ(0); flushZ(1); }
-static const char *why = "?"; static void forget(void) { TIMER(8)
+static const char *why = "?"; static void forget(void) { TIMER(8) seq = -1;
 #ifdef TIMES
  { static int n; if (Cv && n++ % 200 < 4) fprintf(stderr, "@F %s cd %d zd %d %d\n", why, Cd, Z[0].d, Z[1].d); why = "?"; }
 #endif
@@ -104,7 +106,7 @@ static int begin(int c, int d) { TIMER(5)
 static int no(void) { TIMER(7)  int c, d, i, act; att(I1(GL_DRAW_FRAMEBUFFER_BINDING), &c, &d); why = "gl draw"; if (c == mainTex || (d && (d == Z[0].t || d == Z[1].t))) forget(); else { touch(c); if (Cd || Z[0].d || Z[1].d) { act = I1(GL_ACTIVE_TEXTURE); for (i = 0; i < 6; i++) { int b; p_glActiveTexture(GL_TEXTURE0 + i); b = I1(GL_TEXTURE_BINDING_2D); if (b && (b == Ct || b == Z[0].t || b == Z[1].t)) { flushAll(); break; } } p_glActiveTexture(act); } } return 0; }
 /* no() is every "I don't know this" exit. sync: the game is about to read the picture. touched: a texture has new contents */
 JNIEXPORT void JNICALL Java_meh_Fast_sync(JNIEnv *e, jclass k) { why = "sync"; if (start()) forget(); }
-JNIEXPORT void JNICALL Java_meh_Fast_touched(JNIEnv *e, jclass k, jint id) { touch(id); if (id == Ct) Cv = Cd = 0; }
+JNIEXPORT void JNICALL Java_meh_Fast_touched(JNIEnv *e, jclass k, jint id) { touch(id); if (id == Ct) { Cv = Cd = 0; seq = -1; } }
 static int scissorAll(void) { int s[4]; p_glGetIntegerv(GL_SCISSOR_BOX, s); return s[0] <= 0 && s[1] <= 0 && s[0] + s[2] >= W && s[1] + s[3] >= H; }
 JNIEXPORT jint JNICALL Java_meh_Fast_clear(JNIEnv *e, jclass k, jint mask) { TIMER(2) 
     int c, d, i, j, n = W * H, whole = 1; if (!start()) return 0; att(I1(GL_DRAW_FRAMEBUFFER_BINDING), &c, &d); if (!(mask & GL_COLOR_BUFFER_BIT)) c = 0; if (!(mask & GL_DEPTH_BUFFER_BIT)) d = 0;
@@ -114,7 +116,7 @@ JNIEXPORT jint JNICALL Java_meh_Fast_clear(JNIEnv *e, jclass k, jint mask) { TIM
 #endif
  forget(); } touch(c); return 0; }
     if (c) { float f[4]; u32 v = 0; p_glGetFloatv(GL_COLOR_CLEAR_VALUE, f); for (i = 3; i >= 0; i--) v = v << 8 | (u32) (f[i] < 0 ? 0 : f[i] > 1 ? 255 : f[i] * 255 + 0.5f); __m128i x = _mm_set1_epi32(v | 0xFF000000); for (i = 0; i < n; i += 4) _mm_store_si128((__m128i*) (col + i), x); Ct = c; Cv = Cd = 1; }
-    if (d) { float f = 0; p_glGetFloatv(GL_DEPTH_CLEAR_VALUE, &f); __m128 x = _mm_set1_ps(f); j = d == Z[1].t; for (i = 0; i < n; i += 4) _mm_store_ps(Z[j].b + i, x); Z[j].v = Z[j].d = 1; }
+    if (d) { float f = 0; p_glGetFloatv(GL_DEPTH_CLEAR_VALUE, &f); __m128 x = _mm_set1_ps(f); j = d == Z[1].t; for (i = 0; i < n; i += 4) _mm_store_ps(Z[j].b + i, x); Z[j].v = Z[j].d = 1; seq = 0; }
     return 1;
 }
 
@@ -251,10 +253,10 @@ typedef struct { float px, py, pz, plane; u16 rgb[3], shape; u16 light, pad; } F
 typedef struct { int at0, at1, first, n, buf, ok, m, lo, hi, lo2, hi2; Face *f; int start[8][8]; float box[8][6]; } Sec;
 #define NSHAPE 6000
 #define NSEC 2048
-static Shape *shp; static int nshp, shash[8192]; static Sec secs[NSEC]; static u32 sgen; static int shW, shH; static float *hiz; static int hw, hh;
-static void dropAll(void) { int i; for (i = 0; i < NSEC; i++) secs[i].ok = 0; nshp = 0; memset(shash, -1, sizeof shash); }
+static Shape *shp; static int nshp, shash[8192]; static Sec secs[NSEC]; static u32 sgen, dgen; static int shW, shH; static float *hiz; static int hw, hh;
+static void dropAll(void) { int i; dgen++; for (i = 0; i < NSEC; i++) secs[i].ok = 0; nshp = 0; memset(shash, -1, sizeof shash); }
 /* the game writes new land into this part of the memory: forget what we knew about it */
-static int lbuf[8], nlb; static void dirty(int buf, int lo, int n) { int i, hi = lo + n; for (i = 0; i < nlb && lbuf[i] != buf; i++); if (i == nlb) return; for (i = 0; i < NSEC; i++) if (secs[i].ok && secs[i].buf == buf && ((lo < secs[i].hi && hi > secs[i].lo) || (lo < secs[i].hi2 && hi > secs[i].lo2))) secs[i].ok = 0; }
+static int lbuf[8], nlb; static void dirty(int buf, int lo, int n) { int i, hi = lo + n; for (i = 0; i < nlb && lbuf[i] != buf; i++); if (i == nlb) return; for (i = 0; i < NSEC; i++) if (secs[i].ok && secs[i].buf == buf && ((lo < secs[i].hi && hi > secs[i].lo) || (lo < secs[i].hi2 && hi > secs[i].lo2))) { secs[i].ok = 0; dgen++; } }
 /* the number of this shape, from a hash table. A new shape is prepared here */
 static int shapeOf(const float *bk) {
     float k[20]; int i, j; u32 h = 0; for (i = 0; i < 4; i++) for (j = 0; j < 5; j++) k[i*5+j] = bk[i*8+j] + 0.0f; for (i = 0; i < 20; i++) h = (h ^ ((u32*) k)[i]) * 16777619u, h ^= h >> 15; h &= 8191;
@@ -423,6 +425,27 @@ static int box(void) { int v[4], s[4]; p_glGetIntegerv(GL_VIEWPORT, v); if (v[0]
 static int mixing(void) { if (!p_glIsEnabled(GL_BLEND)) return 0; int s = I1(GL_BLEND_SRC_RGB), d = I1(GL_BLEND_DST_RGB); if (I1(GL_BLEND_EQUATION_RGB) != GL_FUNC_ADD) return -1; return s == GL_SRC_ALPHA && d == GL_ONE_MINUS_SRC_ALPHA ? BLEND : s == GL_SRC_ALPHA && d == GL_ONE ? ADD : s == GL_ONE_MINUS_DST_COLOR && d == GL_ONE_MINUS_SRC_COLOR ? INVERT : -1; }
 static void pick(int f) { kind = f; paint = f == (NOZ | BLEND) ? fGui : fAny; }
 
+/* ---- remembering the land ----
+ * Standing still, mining, in a menu: the land is the same as in the last picture. "key" is everything it depends on (camera, fog, light,
+ * list of cubes, version of textures and land). Same key twice: remember which pixels the land painted. From then on only put them back.
+ * Two layers: solid blocks, then those with holes. Everything else (sky, mobs, hand) is still painted new every time */
+#define KEYCAM (11 * 4 + 8)
+static struct { u8 *key; int n, room, ok; u32 ver; int (*run)[2]; int runs, cap; u32 *c; float *z; } keep[2]; static u8 *kb; static int kr, kn; static float *zb; static int zbn;
+static void put(const void *p, int n) { if (kn + n > kr) { kr = (kn + n) * 2; kb = realloc(kb, kr); } memcpy(kb + kn, p, n); kn += n; }
+static int still;   /* the camera has not moved, only something else changed, like the light: worth remembering right away */
+static int same(int k) { if (keep[k].n == kn && !memcmp(keep[k].key, kb, kn)) return 1; still = keep[k].n == kn && !memcmp(keep[k].key + KEYCAM, kb + KEYCAM, 88); if (kn > keep[k].room) { keep[k].key = realloc(keep[k].key, kn * 2); keep[k].room = kn * 2; } memcpy(keep[k].key, kb, kn); keep[k].n = kn; keep[k].ok = 0; keep[k].ver++; return 0; }
+static void remember(int k) {
+    int i = 0, j, n = W * H, m = 0, t = 0;
+    if (n > keep[k].cap) { free(keep[k].run); free(keep[k].c); free(keep[k].z); keep[k].run = malloc((n / 2 + 1) * 8); keep[k].c = malloc(n * 4); keep[k].z = malloc(n * 4); keep[k].cap = n; if (!keep[k].run || !keep[k].c || !keep[k].z) { keep[k].cap = 0; return; } }
+    const int *a = (int*) zb, *b = (int*) dep;
+    while (i < n) { if (a[i] == b[i]) { i++; continue; } for (j = i; j < n && a[j] != b[j]; j++) { keep[k].c[t] = col[j]; keep[k].z[t++] = dep[j]; } keep[k].run[m][0] = i; keep[k].run[m++][1] = j - i; i = j; }
+    keep[k].runs = m; keep[k].ok = 1;
+}
+static __attribute__((noinline)) void putBack(int k) {
+    int m, i; const u32 *c = keep[k].c; const float *z = keep[k].z;
+    for (m = 0; m < keep[k].runs; m++) { int n = keep[k].run[m][1]; u32 *o = col + keep[k].run[m][0]; float *d = dep + keep[k].run[m][0];
+        for (i = 0; i + 4 <= n; i += 4) { _mm_storeu_si128((__m128i*) (o + i), _mm_loadu_si128((__m128i*) (c + i))); _mm_storeu_ps(d + i, _mm_loadu_ps(z + i)); } for (; i < n; i++) { o[i] = c[i]; d[i] = z[i]; } c += n; z += n; }
+}
 /* land and water. off: where the list of cubes to draw is, count: how many, stride: bytes per entry */
 JNIEXPORT jint JNICALL Java_meh_Fast_land(JNIEnv *env, jclass cls, jint type, jlong off, jint count, jint stride) { TIMER(0) 
     int i, c, d, st = 0, vb = 0, ls = 0, tl, tm, ta, mix; long long bo = 0; if (!start() || count > 4096) return 0; now = clock_ms();
@@ -438,13 +461,21 @@ JNIEXPORT jint JNICALL Java_meh_Fast_land(JNIEnv *env, jclass cls, jint type, jl
     const u8 *ix = 0; int xsz = type == GL_UNSIGNED_INT ? 4 : 2;
     if (mix) { int eb = I1(GL_ELEMENT_ARRAY_BUFFER_BINDING), ez = 0; u32 lo = ~0u, hi = 0; for (i = 0; i < count; i++) { u32 *q = (u32*) (cmd + i * stride); if (!q[0]) continue; if (q[2] < lo) lo = q[2]; if (q[2] + q[0] > hi) hi = q[2] + q[0]; } if (hi <= lo) return 1; p_glGetNamedBufferParameteriv(eb, GL_BUFFER_SIZE, &ez); if (!eb || hi * xsz > (u32) ez) return no();
         int need = (hi - lo) * xsz; if (need > xr) { ixs = realloc(ixs, need); xr = need; } p_glGetNamedBufferSubData(eb, lo * xsz, need, ixs); ix = ixs - lo * xsz; }
-    const u8 *land = p_glMapNamedBufferRange(lb, 0, ls, GL_MAP_READ_BIT); if (!land) return no();
     int wz = 1; { u8 dm = 1; int q = I1(GL_DEPTH_WRITEMASK); dm = q != 0; wz = dm; } twoSided = !p_glIsEnabled(GL_CULL_FACE); thr = 127; paint = mix ? (wz ? fWaterZ : fWater) : p->holes ? fHoles : fSolid; if (twoSided && !mix) { kind = p->holes ? HOLES : 0; paint = fAny; }
+    int layer = -1, save = 0;
+    if (!mix && !twoSided && wz && seq >= 0 && seq < 2 && !bx0 && !by0 && bx1 == W && by1 == H) {
+        int q[] = { W, H, p->holes, count, stride, lb, T->id, T->w, T->h, dgen, seq ? keep[0].ver : 0 }; layer = seq; kn = 0; put(q, sizeof q); put(&T->at, 8);   /* KEYCAM is right behind these */
+         put(M, 64); put(cam, 12); put(camB, 12); put(fogC, 16); put(fogP, 24); put(lightmap, 1024); put(cmd, cb); put(ins, count * 24);
+        still = 0; int known = same(layer); if (known && keep[layer].ok) { TIMER(13) putBack(layer); seq++; Cd = 1; Z[zi].d = 1; return 1; }
+        if (known || still) {
+            if (W * H > zbn) { free(zb); zb = malloc(W * H * 4); zbn = zb ? W * H : 0; } if (zb) { memcpy(zb, dep, W * H * 4); save = 1; } }
+    } else if (wz) seq = -1;
+    const u8 *land = p_glMapNamedBufferRange(lb, 0, ls, GL_MAP_READ_BIT); if (!land) return no();
     unsigned csr = _mm_getcsr(); _mm_setcsr(csr | 0x8000);
 #ifdef TIMES
     { static int dn; int k = p->holes ? 1 : 0; dn++; if (!mix && dn > 900 && dn < 903) { char nm[64]; sprintf(nm, "/tmp/sceneB%d", dn - 901); FILE *fp = fopen(nm, "wb"); int hd[12] = { W, H, T->w, T->h, T->shift, count, stride, ls, k, cb }; fwrite(hd, 4, 12, fp); fwrite(M, 4, 16, fp); fwrite(cam, 4, 3, fp); fwrite(camB, 4, 3, fp); fwrite(fogC, 4, 4, fp); fwrite(fogP, 4, 6, fp); fwrite(lightmap, 1, 1024, fp); fwrite(T->px, 4, T->w * T->h, fp); fwrite(col, 4, W * H, fp); fwrite(dep, 4, W * H, fp); fwrite(cmd, 1, cb, fp); fwrite(ins, 24, count, fp); fwrite(land, 1, ls, fp); fclose(fp); } }
 #endif
-    if (mix || twoSided || bx0 || by0 || bx1 != W || by1 != H || !quickScene(land, ls, lb, cmd, ins, count, stride, p->holes)) scene(land, ls, cmd, ins, count, stride, ix, xsz == 4); _mm_setcsr(csr); p_glUnmapNamedBuffer(lb); Cd = 1; if (wz) Z[zi].d = 1;
+    if (mix || twoSided || bx0 || by0 || bx1 != W || by1 != H || !quickScene(land, ls, lb, cmd, ins, count, stride, p->holes)) { scene(land, ls, cmd, ins, count, stride, ix, xsz == 4); layer = -1; if (wz) seq = -1; } if (layer >= 0) { if (save) remember(layer); seq++; } _mm_setcsr(csr); p_glUnmapNamedBuffer(lb); Cd = 1; if (wz) Z[zi].d = 1;
     return 1;
 }
 
@@ -474,6 +505,7 @@ JNIEXPORT jint JNICALL Java_meh_Fast_shape(JNIEnv *env, jclass cls, jint mode, j
     float pr[16], mv[40], fo[10] = { 0 }, li[8] = { 0 }; ubo(p->bProj, pr, 64); ubo(p->bMat, mv, 160); mulM(pr, mv); const float *cm = mv + 32; if (p->fog) { ubo(p->bFog, fo, 40); memcpy(fogC, fo, 16); memcpy(fogP, fo + 4, 24); if (p->fog == 2) { fogP[0] = 0; fogP[1] = fo[8]; fogP[2] = fogP[3] = fo[8]; } } if (p->lit) ubo(p->bLight, li, 32);
     T = tt; thr = p->thr; int cull = p_glIsEnabled(GL_CULL_FACE); pick(mix | (p->holes ? (p->after ? HOLES | AFTER : HOLES) : 0) | (zt ? 0 : NOZ) | (wz ? 0 : KEEPZ) | (cull ? CULL : 0)); if ((kind & ~(HOLES | AFTER | KEEPZ | CULL)) == (NOZ | BLEND) && cull && !p->thr) { kind = NOZ | BLEND | CULL | KEEPZ; paint = fAny; }
     if (tt == &whiteTex && !mix && !zt && !p->holes) paint = fPlain;
+    if (wz) seq = -1;
     unsigned csr = _mm_getcsr(); _mm_setcsr(csr | 0x8000);
 #define VP(k, w) (vx + (k - lo) * sd + a[w].off - vo)
     for (i = 0; i + 2 < count; ) {
@@ -518,6 +550,46 @@ static int window(Display *d, Window w, int ww, int wh) {
     } turn = 0;
     gc = p_XCreateGC(d, w, 0, 0); p_XFillRectangle(d, w, gc, 0, 0, 4000, 4000); /* no strips of the old picture at the edge */ dpy = d; win = w; iw = ww; ih = wh; return 1;
 }
+/* Smooth stretching. Just before the hotbar and menus are drawn we keep a copy of the world alone. Later every pixel that is
+ * still the same is world and gets mixed with its neighbours (3/4 own, 1/4 next). The others are text or menus and stay sharp.
+ * The copy has 4 spare pixels on each side, so that the edges have neighbours too */
+static u32 *wc; static int wcr, have, WS;
+JNIEXPORT void JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k) {
+    int y; if (have || !Cv || !col) return; WS = W + 8;
+    if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return; } wcr = WS * (H + 2); }
+    for (y = 0; y < H; y++) { u32 *o = wc + (y + 1) * WS + 4; memcpy(o, col + y * W, W * 4); o[-1] = o[0]; o[W] = o[W - 1]; }
+    memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1;
+}
+static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, int w, int h) {
+    const __m128i gm = _mm_set1_epi32(0x0000ff00), bm = _mm_set1_epi32(0xff); int x, y, k;
+#define SWAP(p) _mm_or_si128(_mm_and_si128(p, gm), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, bm), 16), _mm_and_si128(_mm_srli_epi32(p, 16), bm)))
+#define Q(a, b) _mm_avg_epu8(a, _mm_avg_epu8(a, b))
+    for (y = 0; y < h; y++) {
+        int r = h - 1 - y; const u32 *p = pic + r * w, *m = wc + (r + 1) * WS + 4;
+        for (k = 0; k < 2; k++) {
+            const u32 *n = k ? m - WS : m + WS; __m128i *t = (__m128i*) (to + (y * 2 + k) * bpl);
+            __m128i last = _mm_loadu_si128((__m128i*) (m - 4)); last = Q(last, _mm_loadu_si128((__m128i*) (n - 4)));
+            __m128i a = _mm_load_si128((__m128i*) m); a = Q(a, _mm_load_si128((__m128i*) n));
+            for (x = 0; x < w; x += 4, t += 2) {
+                __m128i c = Q(_mm_load_si128((__m128i*) (m + x + 4)), _mm_load_si128((__m128i*) (n + x + 4)));
+                __m128i L = _mm_or_si128(_mm_slli_si128(a, 4), _mm_srli_si128(last, 12)), R = _mm_or_si128(_mm_srli_si128(a, 4), _mm_slli_si128(c, 12));
+                __m128i v = _mm_loadu_si128((__m128i*) (p + x)), eq = _mm_cmpeq_epi32(v, _mm_load_si128((__m128i*) (m + x)));
+                __m128i l = _mm_or_si128(_mm_and_si128(eq, Q(a, L)), _mm_andnot_si128(eq, v)), q = _mm_or_si128(_mm_and_si128(eq, Q(a, R)), _mm_andnot_si128(eq, v));
+                l = SWAP(l); q = SWAP(q); _mm_storeu_si128(t, _mm_unpacklo_epi32(l, q)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(l, q)); last = a; a = c;
+            }
+        }
+    }
+}
+/* the small FPS number in the corner: 3x5 dots per digit, one digit is 15 bits */
+static void counter(char *to, int bpl, int w, int h) {
+    static const u16 font[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
+    static double t0; static int n, fps = -1, off = -1; int i, x, y, k = 3, d[3], c = 0; double t;
+    if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 60 || h < 30) return;
+    n++; t = clock_ms(); if (!t0) t0 = t; if (t - t0 >= 1000) { fps = (int) (n * 1000 / (t - t0) + 0.5); n = 0; t0 = t; } if (fps < 0) return;
+    i = fps > 999 ? 999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
+    for (y = 3; y < 3 + 7 * k; y++) { u32 *o = (u32*) (to + y * bpl); for (x = 3; x < 3 + (c * 4 + 1) * k; x++) o[x] = (o[x] >> 2) & 0x3F3F3F; }
+    for (i = 0; i < c; i++) for (y = 0; y < 5 * k; y++) { u32 *o = (u32*) (to + (y + 3 + k) * bpl) + 3 + k + i * 4 * k; for (x = 0; x < 3 * k; x++) if (font[d[c - 1 - i]] >> (14 - (y / k * 3 + x / k)) & 1) o[x] = fps >= 20 ? 0x55FF55 : fps >= 10 ? 0xFFFF55 : 0xFF5555; }
+}
 JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jint w, jint h) { TIMER(3) tprint(); 
     int j, x, y; if (dead || !start() || w & 3) return 0;
     static int xo; if (!xo) { xo = 1; void *a = dlopen("libX11.so.6", RTLD_NOW), *b = dlopen("libXext.so.6", RTLD_NOW), *g = dlopen("libGL.so.1", RTLD_NOW);
@@ -529,10 +601,12 @@ JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jin
     int pk = I1(GL_PIXEL_PACK_BUFFER_BINDING), rl = I1(GL_PACK_ROW_LENGTH); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, 0);
     const u32 *from = pic; if (Cv && tex == Ct && w == W && h == H) from = col; else p_glGetTextureImage(tex, 0, GL_RGBA, GL_UNSIGNED_BYTE, w * h * 4, pic); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, pk); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, rl);
     const __m128i g = _mm_set1_epi32(0x0000ff00), b = _mm_set1_epi32(0xff);
-    for (y = 0; y < h; y++) {
+    int soft = have && from == col; have = 0; if (soft) smooth(from, img->data, img->bytes_per_line, w, h);
+    else for (y = 0; y < h; y++) {
         const __m128i *s = (__m128i*) (from + (h - 1 - y) * w); char *o = img->data + y * 2 * img->bytes_per_line; __m128i *t = (__m128i*) o;
         for (x = 0; x < w; x += 4, t += 2) { __m128i p = _mm_loadu_si128(s++); p = _mm_or_si128(_mm_and_si128(p, g), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, b), 16), _mm_and_si128(_mm_srli_epi32(p, 16), b))); _mm_storeu_si128(t, _mm_unpacklo_epi32(p, p)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(p, p)); }
         memcpy(o + img->bytes_per_line, o, w * 8);
     }
+    counter(img->data, img->bytes_per_line, w * 2, h * 2);
     p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; (void) j; return 1;
 }

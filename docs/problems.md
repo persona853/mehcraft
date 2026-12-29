@@ -11,6 +11,7 @@
 | the world did not open | `sh err` shows why. Get it with `wget -O err https://github.com/persona853/mehcraft/raw/main/err` |
 | the game or the desktop stopped | `sh why` shows why. Get it with `wget -O why https://github.com/persona853/mehcraft/raw/main/why` |
 | wrong picture | start with `OLDDRAW=1 sh mehcraft-game/start.sh`. If it is right then, it is our renderer |
+| blurry instead of blocky | that is the smoothing, `SMOOTH=0 sh mehcraft-game/start.sh` turns it off |
 | still broken | `OLDJAVA=1 sh mehcraft-game/start.sh`, or `sh mehcraft-game/start.sh normal` |
 
 Keep the charger in: Meh can switch off suddenly without it.

@@ -81,10 +81,7 @@ public final class Fast {
     /** Only the menu's own texture sheet is filled at first. */
     public static boolean skipAtlas(Object id) { return menu && !String.valueOf(id).endsWith(":gui"); }
 
-    public static GlyphProvider noGlyphs() { return FULL ? null : new NoGlyphs(); }
-    private static final class NoGlyphs implements GlyphProvider {
-        public it.unimi.dsi.fastutil.ints.IntSet getSupportedGlyphs() { return it.unimi.dsi.fastutil.ints.IntSets.EMPTY_SET; }
-    }
+    public static GlyphProvider noGlyphs() { return FULL ? null : new com.mojang.blaze3d.font.SpaceProvider(Map.of(0x202F, 4f, 0xA0, 4f)); }   // only the two special spaces that times and dates use
 
     public static void clicked() { System.out.println("[mehfast] OPENING A WORLD"); }
 
@@ -198,7 +195,8 @@ public final class Fast {
         if (EXACT && draw) org.lwjgl.opengl.GL11C.glFinish();   // the drawing happens later than it is asked for, so wait for it
         long t = System.nanoTime(); SPENT[depth == 0 ? PART.length - 1 : OPEN[depth - 1]] += t - mark; mark = t;
     }
-    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; }
+    private static final boolean SMOOTH = Boolean.getBoolean("meh.smooth");
+    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; if (k == 4 && SMOOTH && own && DRAW && scale == 2) world(); }
     public static void out(int k) { if (Thread.currentThread() != painter || depth == 0 || OPEN[depth - 1] != k) return; lap(k > 1); depth--; }
     private static Map<String, Long> cpu = new HashMap<>(); private static long total;
     /** Who used the processor: our threads by name, and all other programs. */
@@ -240,6 +238,8 @@ public final class Fast {
     public static void handOver() { if (own && DRAW) sync(); }
     public static void changed(int id) { if (own) touched(id); }
     public static void glClear(int mask) { if (!own || !DRAW || clear(mask) == 0) org.lwjgl.opengl.GL11C.glClear(mask); }
+    /** Everything up to now is the world, what comes next is text and menus. */
+    private static native void world();
     private static native int show(int texture, int w, int h);
     private static boolean shown;
     /** The finished small picture goes to the window twice as big. True: done, OpenGL has nothing left to show. */

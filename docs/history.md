@@ -16,6 +16,8 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **25 FPS** at its best, **10 to 15** while exploring and swimming |
 | 29 Dec | memory: start small, grow when needed | about 65 MB less (cloud), fewer long pauses |
 | 29 Dec | Mehcraft Full: own account through Prism Launcher | **real sign-in on Meh, full menu: Singleplayer, Multiplayer, Realms** (15:26). 415 of 989 MB of memory in use at the menu |
+| 29 Dec | first time on a server, by accident before it was planned | "it runs smooth as hell" |
+| 29 Dec | remembered land, smooth stretching, frame rate in the corner | land 1.16 → 0.40 ms per picture while standing still (cloud) |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 

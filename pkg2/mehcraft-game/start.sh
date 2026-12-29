@@ -44,6 +44,7 @@ fi
 if [ -z "$FULL" ] && [ ! -f run/looks-3 ] && [ -f run/options.txt ]; then   # once: change them back in Options if you like
   for o in maxFps:30 vignette:false improvedFog:false cutoutLeaves:false chunkSectionFadeInTime:0.0 bobView:false attackIndicator:0; do sed -i "/^${o%%:*}:/d" run/options.txt; echo "$o" >> run/options.txt; done; touch run/looks-3
 fi
+if [ -z "$FULL" ] && [ ! -f run/looks-4 ] && [ -f run/options.txt ]; then sed -i "s/^maxFps:30$/maxFps:40/" run/options.txt; touch run/looks-4; fi
 WD=$G/run/saves/Demo_World
 if [ -z "$FULL" ] && [ -f "$HERE/world.tgz" ] && [ ! -f "$WD/ready-made" ]; then
   mkdir -p "$G/run/saves"
@@ -65,7 +66,7 @@ if [ -s "$A" ]; then CDS="-XX:SharedArchiveFile=$A"; echo "[4] Starting, with th
 else CDS="-XX:ArchiveClassesAtExit=$A.new"; rm -f "$A.new"; echo "[4] Starting slowly. Close it with Quit Game and wait for DONE: Meh saves the classes for next time."; fi
 export LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 : > run/out.log; rm -f run/crash-reports/*; T=$(date +%s); [ "$1" = normal ] && shift; [ $WHO = demo ] && set -- --username Meh --uuid 00000000000000000000000000000000 --accessToken 0 --demo
-(cd run && exec "$RUN" $OPTS $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
+(cd run && exec "$RUN" $OPTS $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} -Dmeh.smooth=$([ "$SMOOTH" = 0 ] && echo false || echo true) -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
 P=$!
 # The logo is drawn without a graphics chip and used to steal half the processor from the loading.
 # The loading thread is born from the logo thread, so this has to wait until it exists.
@@ -79,6 +80,8 @@ echo "    Started. Don't touch the charger!"
 step "Setting user" "game code loaded" && step "Created window" "WINDOW OPEN" && { if [ "$FULL" ]; then step "gui.png-atlas" "textures ready, title screen is next"; else step "TITLE SCREEN" "TITLE SCREEN!"; fi; }
 # A world: its own clock, and once inside everybody gets the same share of the processor.
 ( Q=; while kill -0 $P 2>/dev/null; do sleep 1
+    # a server: there is no world to open here, the frame rate just starts
+    if [ "$Q" != 4 ] && grep -q "mehfast\] fps" run/out.log; then Q=4; echo "    YOU ARE IN!"; for t in /proc/$P/task/*; do renice -n 19 -p "${t##*/}"; done >/dev/null 2>&1; fi
     if [ -z "$Q" ]; then grep -q "OPENING A WORLD" run/out.log && { Q=1; T=$(date +%s); echo "    Opening the world. It looks frozen, that is normal"; }
     elif [ $Q = 1 ]; then if grep -q "Failed to load datapacks" run/out.log; then echo "=== the world did not open, because:"; grep -A40 "Failed to load datapacks" run/out.log | grep -E "Exception|Error|Caused" | head -6 | cut -c1-200; break; fi
       grep -q "WORLD RULES READY" run/out.log && { Q=2; say "world rules loaded"; }

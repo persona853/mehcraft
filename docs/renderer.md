@@ -20,7 +20,12 @@ The game still thinks it talks to OpenGL. Every drawing call is offered to our c
 4. **Ready-made shapes.** Thousands of faces share the same size and texture place. That part is prepared once per shape.
 5. **Four pixels at a time** with SSE2, and light and fog per face instead of per pixel.
 6. **Straight to the screen.** The finished picture goes to the window through shared memory (XShm), without OpenGL. Two pictures take turns: while the screen copies one, the next is painted.
-7. **Calmer animations.** Moving water changes its look once every 1.5 seconds, light four times per second.
+7. **Remembered land.** Standing still, mining or in a menu, the land is the same as in the last picture. Then only its pixels are put back. Everything the land depends on is compared first: camera, fog, light, textures and the list of cubes. A changed block or a flickering torch means a new drawing.
+8. **Calmer animations.** Moving water changes its look once every 1.5 seconds, light four times per second.
+
+**Smooth stretching.** Just before the hotbar and menus are drawn, a copy of the world alone is kept. When the picture is made twice as big, pixels that are still the same as in the copy are world and get mixed with their neighbours. The rest is text and stays sharp. `SMOOTH=0` turns it off.
+
+**The number in the corner** is the frame rate: green from 20, yellow from 10, red below. `FPS=0` hides it.
 
 The land part went from 15.7 million instructions per picture to 5.6 million on 29 December, with 134 of 57,600 pixels slightly different.
 
