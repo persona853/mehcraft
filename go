@@ -3,7 +3,7 @@
 cd "$HOME" || exit 1
 R=https://github.com/persona853/mehcraft/raw/main
 # Meh forgets the date when its battery runs flat. With a wrong date every safe download fails.
-[ "$(date +%Y)" -ge 2026 ] || { echo "Meh thinks it is $(date +%Y)! Set today's date first, for example:"; echo "    sudo date -s 2026-12-29"; exit 1; }
+[ "$(date +%Y)" -ge 2026 ] || { echo "Meh thinks it is $(date +%Y)! Set today's date first, for example:"; echo "    sudo date -s '2026-12-29 16:30'"; exit 1; }
 get() { for i in 1 2 3; do wget -O "$1" "$R/$2" && return; echo "that did not work, trying again..."; sleep 3; done; echo "download failed. is the wifi on? the reason is above"; exit 1; }
 get mehcraft.sum sum
 [ "$(sha256sum mehcraft.tgz 2>/dev/null | cut -c1-16)" = "$(cat mehcraft.sum)" ] || get mehcraft.tgz mehcraft.tgz

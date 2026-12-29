@@ -2,8 +2,9 @@
 
 | You see | Do this |
 |---|---|
-| "certificate is not yet activated", or the year 2001 | Meh lost its date (flat battery). Set today's: `sudo date -s 2026-12-29` |
+| "certificate is not yet activated", or the year 2001 | Meh lost its date (flat battery). Set today's date and time: `sudo date -s '2026-12-29 16:30'`. `sh full` does it by itself |
 | "download failed" | check the wifi, then `sh go` again. It only downloads what is missing |
+| "Release file is not valid yet" while installing | the date is right but the time is not. `sh full` sets it |
 | "Saving the classes", nothing moves | normal after an update, a few minutes |
 | the world looks frozen while opening | normal, about two minutes |
 | slow in the first minutes | normal, Java is still compiling |

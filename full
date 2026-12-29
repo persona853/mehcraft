@@ -3,14 +3,27 @@
 # puts Prism Launcher from Debian on this computer for the sign-in, makes an icon and starts it. your worlds stay
 cd "$HOME" || exit 1
 R=https://github.com/persona853/mehcraft/raw/main
+# Meh's clock is often wrong, and then downloads and sign-ins are refused. Debian's server says what time it is.
+# This sets only the running system, nothing of Windows.
+clock() {
+  N=$(wget -S --spider http://deb.debian.org/debian/ 2>&1 | sed -n 's/^ *Date: //p' | tail -1); [ -n "$N" ] || return
+  O=$(( $(date -d "$N" +%s) - $(date +%s) )); [ "${O#-}" -gt 120 ] || return
+  echo "the clock is wrong, setting it. your password may be asked"; sudo date -s "$N"
+}
+clock
 wget -q -O go "$R/go" && NOSTART=1 sh go || exit 1
 M=$HOME/mehcraft-game
 [ -f "$M/game/ready" ] || { echo "first start the demo once: sh go"; exit 1; }
 if ! command -v prismlauncher >/dev/null; then
   echo "installing Prism Launcher from Debian. your password may be asked"
-  K=/usr/share/keyrings/debian-archive-keyring.gpg; [ -f $K ] && K="[signed-by=$K] " || K=
-  echo "deb ${K}http://deb.debian.org/debian trixie-backports main contrib" | sudo tee /etc/apt/sources.list.d/mehcraft-prism.list >/dev/null
-  sudo apt-get update && sudo apt-get install --no-install-recommends prismlauncher/trixie-backports || { echo "that did not work, the reason is above"; exit 1; }
+  S=/etc/apt/sources.list.d/mehcraft-prism.list
+  # antiX may have this list already. Twice is not wrong, but it complains a lot
+  if grep -rsE '^deb .*trixie-backports.*contrib' /etc/apt/sources.list /etc/apt/sources.list.d | grep -qv "^$S:"; then [ -f $S ] && sudo rm $S
+  else
+    K=/usr/share/keyrings/debian-archive-keyring.gpg; [ -f $K ] && K="[signed-by=$K] " || K=
+    echo "deb ${K}http://deb.debian.org/debian trixie-backports main contrib" | sudo tee $S >/dev/null
+  fi
+  sudo apt-get update; sudo apt-get install --no-install-recommends prismlauncher/trixie-backports || { echo "that did not work, the reason is above"; exit 1; }
 fi
 [ -f "$M/icon.png" ] || cp "$M/game/assets/objects/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356" "$M/icon.png" 2>/dev/null
 printf '%s\n' '#!/bin/sh' 'if pgrep -f net.minecraft.client.main.Main >/dev/null; then echo "Minecraft is already running"; else sh "$HOME/mehcraft-game/full.sh"; fi' 'echo; echo "Press Enter to close this window"; read x' > "$M/play-full.sh"
