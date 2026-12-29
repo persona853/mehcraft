@@ -56,6 +56,9 @@ OPTS="-Xmx320m -Xss1M -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:-Bytec
 # Less memory: start small and grow only when needed (never above 320 MB), little room for brand new objects,
 # and no big clean-ups in the middle of the game. They would stop everything for seconds on Meh.
 [ $KIND = jit ] && OPTS="$OPTS -Xms64m -Xmn20m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:MetaspaceSize=64m -XX:SweeperThreshold=100"
+# MEHVA=1: a try-out. Code is compiled after a fifth of the usual number of runs: warm sooner, but a little more work while starting.
+# It only becomes the normal way if the SCORE line below is better on Meh itself.
+NAME=current; [ $KIND = jit ] && [ "$MEHVA" ] && { NAME=mehva; OPTS="$OPTS -XX:CompileThresholdScaling=0.2"; echo "    Trying Mehva"; }
 export MALLOC_ARENA_MAX=1
 [ $KIND = jit ] && LOGGC="-Xlog:gc:file=$G/run/gc.log::filecount=0"
 if [ -z "$FULL" ] && [ ! -s "$A" ] && [ -f "$HERE/$LIST" ]; then
@@ -91,6 +94,7 @@ say() { S=$(( $(date +%s) - T )); echo "    $((S/60)) min $((S%60)) s: $1"; }
 step() { while ! grep -q "$1" run/out.log; do kill -0 $P 2>/dev/null || return 1; sleep 1; done; say "$2"; }
 echo "    Started. Don't touch the charger!"
 step "Setting user" "game code loaded" && step "Created window" "WINDOW OPEN" && { if [ "$FULL" ]; then step "gui.png-atlas" "textures ready, title screen is next"; else step "TITLE SCREEN" "TITLE SCREEN!"; fi; }
+MENU=$S
 # Slow? Say what took the time: who used the processor, how long Java cleaned its memory, and whether the disk had to help out.
 slow() {
   GN=$(wc -l < run/gc.log 2>/dev/null || echo 0); SW=$(awk '/^pswpin|^pswpout|^pgmajfault/{n+=$2} END{print n}' /proc/vmstat)
@@ -116,6 +120,11 @@ share() {
   [ "$A1" ] && renice -n 10 -p $A1; [ "$A2" ] && renice -n 12 -p $A2; [ "$A3" ] && renice -n 19 -p $A3
 } >/dev/null 2>&1
 ROUND=0; SEEN=
+# One line to compare two starts: loading, and the first two minutes in the world (12 times 10 seconds). The first two do not count, that is loading too
+score() {
+  f=${1#fps }; f=${f%%,*}; ALL="$ALL $f"; set -- $ALL; [ $# = 14 ] || return; shift 2
+  echo "    SCORE $NAME: menu ${MENU:-?} s, world ${LOAD:-?} s, $(echo "$*" | awk '{m=$1; for(i=1;i<=NF;i++){t+=$i; if($i<m)m=$i} printf "average %.1f FPS, slowest %.1f FPS", t/NF, m}'), memory $(awk '/VmHWM/{print int($2/1024)}' /proc/$P/status 2>/dev/null) MB"
+}
 # A world: its own clock, and once inside the processor is shared out.
 ( Q=; while kill -0 $P 2>/dev/null; do sleep 1
     # a server: there is no world to open here, the frame rate just starts
@@ -124,8 +133,8 @@ ROUND=0; SEEN=
     elif [ $Q = 1 ]; then if grep -q "Failed to load datapacks" run/out.log; then echo "=== the world did not open, because:"; grep -A40 "Failed to load datapacks" run/out.log | grep -E "Exception|Error|Caused" | head -6 | cut -c1-200; break; fi
       grep -q "WORLD RULES READY" run/out.log && { Q=2; say "world rules loaded"; }
     elif [ $Q = 2 ]; then grep -q "Starting integrated" run/out.log && { Q=3; say "blocks and models loaded"; }
-    elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; share; }
-    else sleep 9; share; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
+    elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; LOAD=$S; share; }
+    else sleep 9; share; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; score "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
   done ) &
 wait $P; C=$?; say "game closed, code $C"
 if [ -s "$A.new" ] && { [ $C -lt 128 ] || [ $C -eq 255 ]; }; then mv "$A.new" "$A" && sync && echo "    Classes saved: the next start is faster."; fi

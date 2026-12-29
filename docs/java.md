@@ -63,6 +63,22 @@ Then `jlink` keeps only the 24 modules in use. That has to be the 64-bit `jlink`
 
 `OLDJAVA=1 sh mehcraft-game/start.sh` uses the slow Java instead, to compare.
 
+## Mehva
+
+The plan for the next version, with a name of its own: Mehva, an OpenJDK for computers that everybody else gave up on.
+
+**The rule:** Mehva has to beat the current one on Meh itself in at least one real number (start time, memory or slowest pictures). If not, the current one stays. All changes to OpenJDK are published in [`java/`](../java), under OpenJDK's own licence.
+
+**Try-out 1: less patience.** Normally a piece of the game has to run about 200 times before the compiler turns it into processor code. On a slow processor those 200 times take long. `MEHVA=1` makes that 40 (`-XX:CompileThresholdScaling=0.2`). This is still only a setting, not a changed source. Cloud at the speed of Meh, two runs each:
+
+| | current | try-out |
+|---|---|---|
+| 10 to 20 seconds after closing the first message | 17 and 12 FPS | 25 and 20 FPS |
+| 20 to 30 seconds after | 22 and 17 | 25 and 24 |
+| menu ready after | 42 and 57 s | 47 and 62 s |
+
+After 14 times 10 seconds in a world, start.sh prints a line with `SCORE`, to compare two starts on Meh.
+
 ## Did we check the recipe?
 
 The `jlink` step was repeated on 29 December 2026: the Java engine (`libjvm.so`) came out identical, and so did every file in the class library. The long compile was not repeated from zero with this script.
