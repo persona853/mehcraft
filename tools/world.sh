@@ -1,6 +1,7 @@
 #!/bin/bash
+export MEH=${MEH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}   # this repo, wherever it is
 # world.sh: opens the demo world on 64-bit Java, to check that everything the menu skipped still loads
-export DISPLAY=:77 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip LIBGL_ALWAYS_SOFTWARE=1; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; G=/home/claude/meh/game; R=/tmp/world; rm -rf $R; mkdir -p $R/nat; cp $G/options.txt $R/; cd $R
+export DISPLAY=:77 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip LIBGL_ALWAYS_SOFTWARE=1; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; G=$MEH/game; R=/tmp/world; rm -rf $R; mkdir -p $R/nat; cp $G/options.txt $R/; cd $R
 pkill Xvfb; sleep 1; setsid Xvfb :77 -screen 0 1024x600x24 +extension GLX >/dev/null 2>&1 & sleep 2
 /usr/lib/jvm/java-25-openjdk-amd64/bin/java -Xmx1500m -XX:+UseSerialGC --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -Dorg.lwjgl.system.SharedLibraryExtractPath=/tmp/lx $JX -cp "$PRE$(sed s,/client.jar,/client-meh.jar, $G/cp.txt)" net.minecraft.client.main.Main --username MehTwin --version 26.4.1 --gameDir $R --assetsDir $G/assets --assetIndex 36 --uuid 00000000000000000000000000000000 --accessToken 0 --versionType release --demo --width 854 --height 480 > out.log 2>&1 &
 P=$!; for i in $(seq 90); do command grep -aq "TITLE SCREEN" out.log && break; sleep 1; done; sleep 4; xdotool mousemove 512 238; sleep 1; import -window root w0.png; xdotool mousemove_relative 3 1; sleep 0.5; xdotool click 1; sleep 3; import -window root w0b.png

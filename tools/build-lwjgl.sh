@@ -1,4 +1,5 @@
 #!/bin/bash
+export MEH=${MEH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}   # this repo, wherever it is
 # Builds LWJGL 3.4.3's own native libraries for 32-bit x86 Linux (SSE2 only, no SSE3).
 # Flags follow config/linux/build.xml from the LWJGL source.
 set -e
@@ -17,7 +18,7 @@ ln1() { local mod=$1 name=$2 ld=$3; shift 3
 U=$M/core/src/main/c/linux/liburing
 cc1 core c "-I$U -I$U/include -DCONFIG_HAVE_MEMFD_CREATE" $U/*.c
 cc1 core c "-I$M/core/src/main/c/libffi -I$M/core/src/main/c/libffi/x86 -I$U -I$U/include" $M/core/src/main/c/*.c $M/core/src/generated/c/*.c $M/core/src/generated/c/linux/*.c
-ln1 core lwjgl gcc ${LIBFFI:-/home/claude/meh/obj/libffi/.libs/libffi.a} -ldl
+ln1 core lwjgl gcc ${LIBFFI:-$MEH/obj/libffi/.libs/libffi.a} -ldl
 cc1 opengl c "-I$M/opengl/src/main/c" $(ls $M/opengl/src/generated/c/*.c | grep -v WGL)
 ln1 opengl lwjgl_opengl gcc
 cc1 stb c "-isystem$M/stb/src/main/c" $M/stb/src/generated/c/*.c

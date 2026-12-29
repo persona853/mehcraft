@@ -1,5 +1,6 @@
 #!/bin/bash
+export MEH=${MEH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}   # this repo, wherever it is
 # memory.sh NAME "java flags" [ENV=..]: package run, walk 32 s, memory + pauses + speed
-cd /home/claude/meh; N=$1; F=$2; shift 2; sed "s#-Xmx320m#$F -Xlog:gc*:file=/tmp/gc$N.txt#" pkg2/mehcraft-game/start.sh > /tmp/pk/mehcraft-game/start.sh; [ -n "$1" ] && export "$@"
+cd $MEH; N=$1; F=$2; shift 2; sed "s#-Xmx320m#$F -Xlog:gc*:file=/tmp/gc$N.txt#" pkg2/mehcraft-game/start.sh > /tmp/pk/mehcraft-game/start.sh; [ -n "$1" ] && export "$@"
 S=15 EXTRA='xdotool mousemove 620 410; xdotool click 1; sleep 5; xdotool keydown w; for k in 1 2 3 4 5 6 7 8; do sleep 4; xdotool key space; done; xdotool keyup w; sleep 5; echo "RSS $(awk "/VmRSS|VmHWM|RssAnon/{print \$1 int(\$2/1024)}" /proc/$P/status | tr "\n" " ") cpu $(awk "{print (\$14+\$15)/100}" /proc/$P/stat)s"' timeout 150 bash tools/pk.sh > /tmp/m$N.txt 2>&1
 pkill -9 -f "gameDir /tmp/pk/"; echo "== $N: $F $*"; command grep -a "RSS \|TITLE\|YOU ARE" /tmp/m$N.txt | tr '\n' '|'; command grep -a "  fps" /tmp/m$N.txt | tail -1; command grep -a "OutOfMemory" /tmp/pk/mehcraft-game/game/run/out.log | head -2; echo "young $(command grep -c 'Pause Young.*ms$' /tmp/gc$N.txt) total $(command grep 'Pause Young.*ms$' /tmp/gc$N.txt | sed 's/.* \([0-9.]*\)ms/\1/' | paste -sd+ | bc) ms"; command grep "Pause Full.*ms$" /tmp/gc$N.txt | sed 's/.*Pause//'

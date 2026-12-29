@@ -1,4 +1,4 @@
-import java.io.*;
+/* SPDX-License-Identifier: MIT. Copyright (c) 2026 persona853 */ import java.io.*;
 import java.lang.classfile.*;
 import java.lang.classfile.instruction.*;
 import java.lang.constant.*;

@@ -1,7 +1,8 @@
 #!/bin/bash
+export MEH=${MEH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}   # this repo, wherever it is
 # Builds the third-party libraries LWJGL loads, for 32-bit x86 (SSE2 only).
-. /home/claude/meh/tools/env32.sh
-S=/home/claude/meh/src; B=/home/claude/meh/obj; O=/home/claude/meh/out/natives; L=/tmp/deps; mkdir -p $L
+. "$MEH/tools/env32.sh"
+S=$MEH/src; B=$MEH/obj; O=$MEH/out/natives; L=/tmp/deps; mkdir -p $L
 FL=(-DCMAKE_C_FLAGS="$M32" -DCMAKE_CXX_FLAGS="$M32" -DCMAKE_ASM_FLAGS="-m32")
 SL="-static-libgcc -static-libstdc++"
 one() { local n=$1; shift; if "$@" > $L/$n.log 2>&1; then echo "$n OK"; else echo "$n FAILED"; grep -iE "error|not found" $L/$n.log | head -8; tail -5 $L/$n.log; fi; }

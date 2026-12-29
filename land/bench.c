@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "land.c"
 int main(int ac, char **av) { int k, r, n = ac > 1 ? atoi(av[1]) : 300; double sum = 0; _mm_setcsr(_mm_getcsr() | 0x8000);
  for (k = 0; k < 2; k++) { char nm[32]; sprintf(nm, "/tmp/sceneB%d", k); FILE *f = fopen(nm, "rb"); int hd[12]; if (!f) return 1; fread(hd, 4, 12, f); static Tex tt; W = hd[0]; H = hd[1]; tt.w = hd[2]; tt.h = hd[3]; tt.shift = hd[4]; int count = hd[5], stride = hd[6], ls = hd[7], cb = hd[9];

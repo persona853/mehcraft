@@ -1,4 +1,4 @@
-package meh;
+/* SPDX-License-Identifier: MIT. Copyright (c) 2026 persona853 */ package meh;
 
 import java.util.Optional;
 import net.minecraft.client.Minecraft;

@@ -1,5 +1,15 @@
 # Mehcraft
 
+## The story of Meh
+
+Meh spent years in a drawer. His battery is nearly dead, his speakers don't work, and he turns off if you touch the plug.
+
+He runs his own Java, his own renderer and the latest Minecraft.
+
+**Please don't touch the plug.**
+
+## What is this?
+
 Minecraft Java 26.4.1 on **Meh**, a netbook from 2008 that should not be able to run it.
 
 | Meh | |
@@ -60,6 +70,9 @@ The game comes from Mojang's own servers, onto your own computer, and runs in de
 | `pkg2/mehcraft-game/` | the rest of the package: `start.sh`, the downloader, settings |
 | `tools/` | build, test and measuring scripts |
 
-## Licences of the parts
+## Licence
 
-Java: GPLv2 with Classpath Exception, texts inside `java.txz`, all changes in `java/`. The libraries (LWJGL, SDL, OpenAL Soft and others): in `pkg2/mehcraft-game/licenses`.
+- **Our own code: MIT**, see [LICENSE](LICENSE). That is the renderer (`land/`), the game patcher and helper (`fast/src/`), the tools and all scripts.
+- **The Java changes: GPLv2 with the Classpath Exception**, like OpenJDK itself, see [java/LICENSE](java/LICENSE). That is `java/java24-32bit.patch`, and the finished Java in `java.txz`.
+- **Libraries of others** (LWJGL, SDL, OpenAL Soft and more) keep their own licences, in `pkg2/mehcraft-game/licenses`. `mehjit.jar` and `mehpatch.jar` are parts of LWJGL.
+- **Minecraft is not included** and belongs to Mojang. MIT does not cover it, nor your changed copy of it.

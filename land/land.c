@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT. Copyright (c) 2026 persona853 */
 /* land.c: Mehcraft's own renderer. Draws nearly everything in a Minecraft world on the processor (SSE2, one core).
  *
  * How to read this file. Minecraft thinks it is talking to OpenGL. The patched game (fast/src) offers every drawing call

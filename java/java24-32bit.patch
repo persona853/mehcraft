@@ -1,3 +1,7 @@
+Changes to OpenJDK 24.0.2 for Mehcraft: run Java 25 programs on a 32-bit processor.
+Licence: GNU General Public License version 2 only, with the Classpath Exception, the same as OpenJDK. See LICENSE next to this file.
+Copyright of the changed files stays with their authors (see each file). Changes (c) 2026 persona853. No warranty.
+
 diff --git a/make/conf/version-numbers.conf b/make/conf/version-numbers.conf
 index 310a9a703..fe310fe5a 100644
 --- a/make/conf/version-numbers.conf

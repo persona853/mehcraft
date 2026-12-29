@@ -2,29 +2,23 @@
 
 Everything is built on a normal 64-bit Linux PC (Ubuntu 24.04, gcc 13 with multilib), never on Meh.
 
-**The folder.** The scripts expect this repo at `/home/claude/meh`. If yours is somewhere else:
-
-```
-sudo mkdir -p /home/claude
-sudo ln -s "$PWD" /home/claude/meh
-```
+**The folder.** The repo can be anywhere, the scripts work out where they are. Everything they download or build goes into the repo folder too (`game/`, `src/`, `obj/`, `out/`, `jre-mini/`), and git ignores it.
 
 **Order**
 
 | Step | Command | Makes |
 |---|---|---|
-| 1 | `python3 pkg2/mehcraft-game/get.py game` | Minecraft from Mojang, in `game/` |
-| 2 | `python3 pkg2/mehcraft-game/strip.py game/client.jar game/client-meh.jar` | the copy without signature |
-| 3 | `bash java/build.sh src /path/to/jdk-24` | Meh's Java (slow, often not needed). The test scripts want it as `jre-mini/` in the repo folder: `tar xJf java.txz` |
-| 4 | `tools/build-deps.sh`, `tools/build-lwjgl.sh`, `tools/link-shaderc.sh` | the 32-bit libraries (often not needed: they are in `mehcraft.tgz`) |
-| 5 | `cd land && bash build.sh` | the renderer. Needs the JDK's header files, path at the top of the script |
-| 6 | `bash tools/build-fast.sh` | `mehfast.jar`, the patcher, and your own `mehgame.jar` |
-| 7 | `bash tools/record-classes.sh NAME` | the list of classes to save, in `/tmp/cl24.txt`. Zip it to `classes24.gz` |
-| 8 | `bash tools/pack.sh` | `mehcraft.tgz` and `sum` |
+| 1 | `bash tools/get-game.sh` | your own Minecraft from Mojang, in `game/`, and a copy without signature |
+| 2 | `bash java/build.sh src /path/to/jdk-24` | Meh's Java (slow, often not needed). The test scripts want it as `jre-mini/` in the repo folder: `tar xJf java.txz` |
+| 3 | `tools/build-deps.sh`, `tools/build-lwjgl.sh`, `tools/link-shaderc.sh` | the 32-bit libraries (often not needed: they are in `mehcraft.tgz`) |
+| 4 | `bash land/build.sh` | the renderer. Uses the header files of step 2 or of any installed JDK |
+| 5 | `bash tools/build-fast.sh` | `mehfast.jar`, the patcher, and your own `mehgame.jar` |
+| 6 | `bash tools/record-classes.sh NAME` | the list of classes to save, in `/tmp/cl24.txt`. Zip it to `classes24.gz` |
+| 7 | `bash tools/pack.sh` | `mehcraft.tgz` and `sum` |
 
-The test scripts also want `mehjit.jar` and `mehpatch.jar` in the repo folder: copy them from `pkg2/mehcraft-game`.
+The test scripts also want `mehjit.jar` and `mehpatch.jar` in the repo folder (copy them from `pkg2/mehcraft-game`) and the 32-bit libraries in `out/natives` (from step 3, or the folder `natives` in `mehcraft.tgz`).
 
-Checked on 29 December 2026: steps 5, 6 and 8 give exactly the published files. The other steps are the scripts that were really used, but nobody has run them all in a row on a clean PC yet.
+Checked on 29 December 2026 with a fresh copy in another folder: steps 1, 4, 5 and 7 give exactly the published programs, and the test scripts run from there. For steps 2 and 3 the finished files were used: they take long, and nobody has run them all in a row on a clean PC yet.
 
 After changing `MehPatch.java`, update the two numbers in its safety check (47 and 102).
 

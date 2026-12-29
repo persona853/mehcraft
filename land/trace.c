@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* included at the end of land.c with -DTRACE: prints every remaining GL draw of a few pictures, with its time */
 #include <time.h>
 static double nw(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec*1e3+t.tv_nsec/1e6;}

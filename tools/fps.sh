@@ -1,6 +1,7 @@
 #!/bin/bash
+export MEH=${MEH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}   # this repo, wherever it is
 # fps.sh NAME: 32-bit twin on one core, inside the world with the popup closed: frames per second by counting, thread use. env OPTS="k:v k:v" X64=1 for stacks
-unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; M=/home/claude/meh; G=$M/game; F=$M/fast; N=$1; shift; R=/tmp/fps_$N; rm -rf $R; mkdir -p $R/nat $R/saves; cp -r /tmp/rw/Demo_World $R/saves/; cp $M/pkg2/mehcraft-game/options-low.txt $R/options.txt
+unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; M=$MEH; G=$M/game; F=$M/fast; N=$1; shift; R=/tmp/fps_$N; rm -rf $R; mkdir -p $R/nat $R/saves; cp -r /tmp/rw/Demo_World $R/saves/; cp $M/pkg2/mehcraft-game/options-low.txt $R/options.txt
 for o in $OPTS; do k=${o%%:*}; sed -i "/^$k:/d" $R/options.txt; echo "$o" >> $R/options.txt; done
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip DISPLAY=:77 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_OVERRIDE_CPU_CAPS=sse2
 pgrep -f 'Xvfb :77' >/dev/null || { setsid Xvfb :77 -screen 0 1024x600x24 +extension GLX >/dev/null 2>&1 & sleep 2; }
