@@ -1,8 +1,8 @@
 # Changes to the game
 
-`fast/src/MehPatch.java` reads your own `client.jar` and writes 40 changed classes to a small extra jar, `mehgame.jar`. The original stays as it is. `sh mehcraft-game/start.sh normal` starts without any of this.
+`fast/src/MehPatch.java` reads your own `client.jar` and writes 39 changed classes to a small extra jar, `mehgame.jar`. The original stays as it is. `sh mehcraft-game/start.sh normal` starts without any of this.
 
-If a change doesn't fit exactly (a different Minecraft version, for example), the tool stops. It expects 51 kinds of changes in 107 places.
+If a change doesn't fit exactly (a different Minecraft version, for example), the tool stops. It expects 49 kinds of changes in 104 places.
 
 **Starting**
 

@@ -20,7 +20,7 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec | remembered land, smooth stretching, frame rate in the corner | land 1.16 → 0.40 ms per picture while standing still (cloud) |
 | 29 Dec 17:28 | after remembered land and the menu trick | **34 FPS** in his own world, standing still in a flat place |
 | 29 Dec | world behind menus drawn twice a second | inventory near water 245 → 400 FPS (cloud) |
-| 29 Dec | hand and hotbar as layers, writing past the cache | cloud: standing still 400 → **1129 FPS**, the 1000 goal |
+| 29 Dec 17:44 | hand and hotbar as layers, writing past the cache, limit 60 | cloud: standing still 400 → 1129 FPS. **Meh: worse in the forest**, dips to 5 FPS instead of a steady 22. Taken back the same evening |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
@@ -43,6 +43,7 @@ The 29 December numbers are from a night scene.
 - **20 FPS everywhere.** Exploring is slower because new land is built all the time, and water still uses the older drawing code.
 - **World speed 100%.** With 25 FPS standing still, time in the world runs at about 67%.
 - **Full speed within one minute.** It takes about two minutes or more now, while the compiler is busy.
+- **1000 FPS on the cloud test machine.** At 375.
 - Smoother walking, and servers: needs a mode with normal timing first. Big servers may not allow changed games.
 - One crash while closing the game, and one data pack error, both never explained and not seen again.
 

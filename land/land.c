@@ -554,35 +554,16 @@ static int window(Display *d, Window w, int ww, int wh) {
  * still the same is world and gets mixed with its neighbours (3/4 own, 1/4 next). The others are text or menus and stay sharp.
  * The copy has 4 spare pixels on each side, so that the edges have neighbours too */
 static u32 *wc; static int wcr, have, WS;
-/* Layers: every pixel that something changed in the picture, kept to put it on the next pictures. One for the hand, one for hotbar, hearts
- * and crosshair. limit: more pixels than this is no layer but the whole view (under water, on fire) */
-typedef struct { int (*run)[2]; int runs, cap, w, h; u32 *c; } Layer; static Layer hud, hand; static int hudKeep; static u32 *hb; static int hbn, hbOk;
-static void layerTake(Layer *l, const u32 *was, int stride, int limit) {
-    int y, x, z, m = 0, t = 0; l->w = 0;
-    if (W * H > l->cap) { free(l->run); free(l->c); l->run = malloc((W * H / 2 + H + 1) * 8); l->c = malloc(W * H * 4); l->cap = l->run && l->c ? W * H : 0; if (!l->cap) return; }
-    for (y = 0; y < H; y++) { const u32 *p = col + y * W, *q = was + y * stride; for (x = 0; x < W; ) {
-        if (!(x & 3) && x + 4 <= W && _mm_movemask_epi8(_mm_cmpeq_epi32(_mm_load_si128((__m128i*) (p + x)), _mm_load_si128((__m128i*) (q + x)))) == 0xFFFF) { x += 4; continue; }
-        if (p[x] == q[x]) { x++; continue; } for (z = x; z < W && p[z] != q[z]; z++) l->c[t++] = p[z]; l->run[m][0] = y * W + x; l->run[m++][1] = z - x; x = z; } if (t > limit) return; }
-    l->runs = m; l->w = W; l->h = H;
-}
-static void layerPut(const Layer *l) { int m, i; const u32 *c = l->c; for (m = 0; m < l->runs; m++) { u32 *o = col + l->run[m][0]; for (i = 0; i < l->run[m][1]; i++) o[i] = *c++; } }
-/* the hand comes next and will be kept: remember the picture without it */
-JNIEXPORT void JNICALL Java_meh_Fast_hand(JNIEnv *e, jclass k) { hbOk = 0; if (!Cv || !col) return; if (W * H > hbn) { free(hb); hb = 0; hbn = posix_memalign((void**) &hb, 16, W * H * 4) ? 0 : W * H; if (!hbn) return; } memcpy(hb, col, W * H * 4); hbOk = W; }
-/* how: 0 the world as it is, 1 see below, 2 put the kept hotbar layer on top, 3 the layer is drawn new now, keep it.
- * +4 put the kept hand first, +8 the hand was drawn new, keep it. Returns 1, +2 if there is a hand to keep.
- * 1 = a menu is open and the game did not draw the world this time. Our copy becomes the background. 0: there is no copy that fits */
+/* again: a menu is open and the game did not draw the world this time. Our copy becomes the background. 0: there is no copy that fits */
 static int wcW, wcH;
-JNIEXPORT jint JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k, jint how) {
-    int y, h = how >> 2, got = 1; how &= 3; hudKeep = 0; if (!Cv || !col) return 0;
-    if (h & 1 && hand.w == W && hand.h == H) { layerPut(&hand); Cd = 1; }
-    if (h & 2) { hand.w = 0; if (hbOk == W) layerTake(&hand, hb, W, W * H / 3); hbOk = 0; if (hand.w) got = 3; }
-    if (how == 1) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; return 1; }
-    if (have) return got; hudKeep = how == 3; WS = W + 8; wcW = 0;
+JNIEXPORT jint JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k, jboolean again) {
+    int y; if (!Cv || !col) return 0;
+    if (again) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; return 1; }
+    if (have) return 1; WS = W + 8; wcW = 0;
     if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return 0; } wcr = WS * (H + 2); }
     for (y = 0; y < H; y++) { u32 *o = wc + (y + 1) * WS + 4; memcpy(o, col + y * W, W * 4); o[-1] = o[0]; o[W] = o[W - 1]; }
-    memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1; wcW = W; wcH = H; if (how == 2 && hud.w == W && hud.h == H) { layerPut(&hud); Cd = 1; } return got;
+    memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1; wcW = W; wcH = H; return 1;
 }
-/* _mm_stream: writes go to memory without reading the old contents first and without pushing everything else out of the small cache */
 static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, int w, int h) {
     const __m128i gm = _mm_set1_epi32(0x0000ff00), bm = _mm_set1_epi32(0xff); int x, y, k;
 #define SWAP(p) _mm_or_si128(_mm_and_si128(p, gm), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, bm), 16), _mm_and_si128(_mm_srli_epi32(p, 16), bm)))
@@ -598,7 +579,7 @@ static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, 
                 __m128i L = _mm_or_si128(_mm_slli_si128(a, 4), _mm_srli_si128(last, 12)), R = _mm_or_si128(_mm_srli_si128(a, 4), _mm_slli_si128(c, 12));
                 __m128i v = _mm_loadu_si128((__m128i*) (p + x)), eq = _mm_cmpeq_epi32(v, _mm_load_si128((__m128i*) (m + x)));
                 __m128i l = _mm_or_si128(_mm_and_si128(eq, Q(a, L)), _mm_andnot_si128(eq, v)), q = _mm_or_si128(_mm_and_si128(eq, Q(a, R)), _mm_andnot_si128(eq, v));
-                l = SWAP(l); q = SWAP(q); _mm_stream_si128(t, _mm_unpacklo_epi32(l, q)); _mm_stream_si128(t + 1, _mm_unpackhi_epi32(l, q)); last = a; a = c;
+                l = SWAP(l); q = SWAP(q); _mm_storeu_si128(t, _mm_unpacklo_epi32(l, q)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(l, q)); last = a; a = c;
             }
         }
     }
@@ -606,10 +587,10 @@ static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, 
 /* the small FPS number in the corner: 3x5 dots per digit, one digit is 15 bits */
 static void counter(char *to, int bpl, int w, int h) {
     static const u16 font[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
-    static double t0; static int n, fps = -1, off = -1; int i, x, y, k = 3, d[4], c = 0; double t;
+    static double t0; static int n, fps = -1, off = -1; int i, x, y, k = 3, d[3], c = 0; double t;
     if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 60 || h < 30) return;
     n++; t = clock_ms(); if (!t0) t0 = t; if (t - t0 >= 1000) { fps = (int) (n * 1000 / (t - t0) + 0.5); n = 0; t0 = t; } if (fps < 0) return;
-    i = fps > 9999 ? 9999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
+    i = fps > 999 ? 999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
     for (y = 3; y < 3 + 7 * k; y++) { u32 *o = (u32*) (to + y * bpl); for (x = 3; x < 3 + (c * 4 + 1) * k; x++) o[x] = (o[x] >> 2) & 0x3F3F3F; }
     for (i = 0; i < c; i++) for (y = 0; y < 5 * k; y++) { u32 *o = (u32*) (to + (y + 3 + k) * bpl) + 3 + k + i * 4 * k; for (x = 0; x < 3 * k; x++) if (font[d[c - 1 - i]] >> (14 - (y / k * 3 + x / k)) & 1) o[x] = fps >= 20 ? 0x55FF55 : fps >= 10 ? 0xFFFF55 : 0xFF5555; }
 }
@@ -624,12 +605,12 @@ JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jin
     int pk = I1(GL_PIXEL_PACK_BUFFER_BINDING), rl = I1(GL_PACK_ROW_LENGTH); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, 0);
     const u32 *from = pic; if (Cv && tex == Ct && w == W && h == H) from = col; else p_glGetTextureImage(tex, 0, GL_RGBA, GL_UNSIGNED_BYTE, w * h * 4, pic); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, pk); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, rl);
     const __m128i g = _mm_set1_epi32(0x0000ff00), b = _mm_set1_epi32(0xff);
-    int soft = have && from == col, kept = 0; have = 0; if (soft && hudKeep) { layerTake(&hud, wc + WS + 4, WS, W * H); kept = hud.w ? 2 : 0; } hudKeep = 0; if (soft) smooth(from, img->data, img->bytes_per_line, w, h);
+    int soft = have && from == col; have = 0; if (soft) smooth(from, img->data, img->bytes_per_line, w, h);
     else for (y = 0; y < h; y++) {
         const __m128i *s = (__m128i*) (from + (h - 1 - y) * w); char *o = img->data + y * 2 * img->bytes_per_line; __m128i *t = (__m128i*) o;
         for (x = 0; x < w; x += 4, t += 2) { __m128i p = _mm_loadu_si128(s++); p = _mm_or_si128(_mm_and_si128(p, g), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, b), 16), _mm_and_si128(_mm_srli_epi32(p, 16), b))); _mm_storeu_si128(t, _mm_unpacklo_epi32(p, p)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(p, p)); }
         memcpy(o + img->bytes_per_line, o, w * 8);
     }
     counter(img->data, img->bytes_per_line, w * 2, h * 2);
-    _mm_sfence(); p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; (void) j; return 1 | kept;
+    p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; (void) j; return 1;
 }
