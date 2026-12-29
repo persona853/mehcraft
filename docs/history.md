@@ -18,7 +18,7 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec | Mehcraft Full: own account through Prism Launcher | **real sign-in on Meh, full menu: Singleplayer, Multiplayer, Realms** (15:26). 415 of 989 MB of memory in use at the menu |
 | 29 Dec | first time on a server, by accident before it was planned | "it runs smooth as hell" |
 | 29 Dec | remembered land, smooth stretching, frame rate in the corner | land 1.16 → 0.40 ms per picture while standing still (cloud) |
-| 29 Dec | second time on a server | **stable 30 FPS**: there Meh only draws, someone else runs the world |
+| 29 Dec 17:28 | after remembered land and the menu trick | **34 FPS** in his own world, standing still in a flat place |
 | 29 Dec | world behind menus drawn twice a second | inventory near water 245 → 400 FPS (cloud) |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
