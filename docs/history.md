@@ -15,9 +15,9 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 27 Dec 17:03 | own renderer for everything | **9.5 to 11.3 FPS**, first monster killed |
 | 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **25 FPS** at its best, **10 to 15** while exploring and swimming |
 | 29 Dec | memory: start small, grow when needed | about 65 MB less (cloud), fewer long pauses |
-| 29 Dec | Mehcraft Full: own account through Prism Launcher | the whole chain works in the cloud, sign-in not tested yet |
+| 29 Dec | Mehcraft Full: own account through Prism Launcher | **real sign-in on Meh, full menu: Singleplayer, Multiplayer, Realms** (15:26). 415 of 989 MB of memory in use at the menu |
 
-Goals reached: title screen, menu, world, crafting, killing a monster, 10 FPS, 20 FPS (not everywhere yet).
+Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
 ## Where the time goes
 
@@ -39,7 +39,7 @@ The 29 December numbers are from a night scene.
 - **World speed 100%.** With 25 FPS standing still, time in the world runs at about 67%.
 - **Full speed within one minute.** It takes about two minutes or more now, while the compiler is busy.
 - **1000 FPS on the cloud test machine.** At 375.
-- Smoother walking, own login on Microsoft's page, servers.
+- Smoother walking, and servers: needs a mode with normal timing first. Big servers may not allow changed games.
 - One crash while closing the game, and one data pack error, both never explained and not seen again.
 
 ## Tried and dropped

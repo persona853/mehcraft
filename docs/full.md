@@ -38,4 +38,4 @@ Change the account: `sh mehcraft-game/full.sh menu`.
 
 ## Checked
 
-On a copy of Meh's system (Debian trixie, 32-bit): Prism runs on an emulated processor without SSE3, the hand-over works, name and demo mode arrive correctly, old and new worlds open in the full game. Not checked there: a real sign-in, because that needs a real account.
+On a copy of Meh's system (Debian trixie, 32-bit): Prism runs on an emulated processor without SSE3, the hand-over works, name and demo mode arrive correctly, old and new worlds open in the full game. The real sign-in was done on Meh itself on 29 December 2026.
