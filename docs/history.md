@@ -22,6 +22,10 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec | world behind menus drawn twice a second | inventory near water 245 → 400 FPS (cloud) |
 | 29 Dec 17:44 | hand and hotbar as layers, writing past the cache, limit 60 | cloud: standing still 400 → 1129 FPS. **Meh: worse in the forest**, dips to 5 FPS instead of a steady 22. Taken back the same evening |
 | 29 Dec 19:35 | the picture goes first, inventing new land gets what is left | walking in new land, cloud slowed down to the speed of Meh: average 6.8 → 12.4 FPS, worst 5.9 → 9.9. Loading and joining unchanged. Not measured on Meh yet |
+| 29 Dec 20:50 | first real server test: Donut SMP | 15 to 24.5 FPS while playing, 29 with a chest open, 35 on the death screen (a creeper) |
+| 29 Dec | the layers from 17:44 are back, plus remembered water | they were not the reason for the dips, new land was. Cloud at the speed of Meh: standing 22 → 26 FPS, walking in new land 12.7 → 16.5. Not measured on Meh yet |
+| 29 Dec | green edges of grass blocks | lost while standing still, because they are exactly as far away as the dirt behind them. Fixed |
+| 29 Dec 20:45 | Mehcraft for 64-bit Windows | runs in Wine in the cloud: menu after 9 s, 904 FPS. Not tried on a real PC yet |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
