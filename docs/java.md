@@ -59,7 +59,7 @@ Then `jlink` keeps only the 24 modules in use. That has to be the 64-bit `jlink`
 
 - **Saved classes (CDS).** On the first start Java loads about 14,000 classes from a list (`classes24.gz`) and saves them in one file. Every later start just opens that file. After an update it is made again.
 - **Only the quick compiler** (`-XX:TieredStopAtLevel=1`). The thorough one makes code that is about 20% faster in the end (308 against 245 FPS on the test machine), but on one slow core it fought with the game for minutes: on Meh it took 24 to 36% of the processor. Without it the world opens sooner and full speed comes sooner.
-- **Little memory**: at most 320 MB for objects, 64 MB for compiled code, and the simplest memory cleaner (`UseSerialGC`).
+- **Little memory**: objects start with 64 MB and grow only when needed, up to 320. New objects get 20 MB of room instead of 100. Together that is about 65 MB less in normal play (cloud: 582 instead of 646 MB for the whole game). The simplest memory cleaner (`UseSerialGC`) is used, and two settings (`MetaspaceSize`, `SweeperThreshold`) stop most of its big clean-ups, which could freeze Meh for seconds.
 
 `OLDJAVA=1 sh mehcraft-game/start.sh` uses the slow Java instead, to compare.
 

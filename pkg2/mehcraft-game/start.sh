@@ -49,6 +49,10 @@ if [ -z "$FULL" ] && [ -f "$HERE/world.tgz" ] && [ ! -f "$WD/ready-made" ]; then
   tar xzf "$HERE/world.tgz" -C "$G/run/saves" && sync && echo "    Put a ready-made world in place, so Meh doesn't have to build one"
 fi
 OPTS="-Xmx320m -Xss1M -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -XX:ArchiveRelocationMode=0"; [ $KIND = jit ] && OPTS="$OPTS -XX:ReservedCodeCacheSize=64m -XX:TieredStopAtLevel=1"
+# Less memory: start small and grow only when needed (never above 320 MB), little room for brand new objects,
+# and no big clean-ups in the middle of the game. They would stop everything for seconds on Meh.
+[ $KIND = jit ] && OPTS="$OPTS -Xms64m -Xmn20m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:MetaspaceSize=64m -XX:SweeperThreshold=100"
+export MALLOC_ARENA_MAX=1
 if [ -z "$FULL" ] && [ ! -s "$A" ] && [ -f "$HERE/$LIST" ]; then
   echo "[3] Saving the classes (once, a few minutes, nothing moves meanwhile)"; T=$(date +%s)
   gzip -dc "$HERE/$LIST" > classes.txt

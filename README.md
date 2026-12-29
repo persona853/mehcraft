@@ -10,7 +10,7 @@ Minecraft Java 26.4.1 on **Meh**, a netbook from 2008 that should not be able to
 | Graphics | nothing usable: every pixel is drawn by the processor |
 | System | antiX 26.1, 32-bit (next to its old Windows XP, which stays untouched) |
 
-**Best so far: 22 frames per second in a world, 10 to 15 while exploring and swimming (29 December 2026).** Two days earlier it was 1.48.
+**Best so far: 25 frames per second in a world, 10 to 15 while exploring and swimming (29 December 2026).** Two days earlier it was 1.48.
 
 ## Start
 

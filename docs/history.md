@@ -13,7 +13,8 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 27 Dec 14:21 | own Java with a compiler | about 4 times faster (cloud), **5 to 6 FPS** |
 | 27 Dec 15:42 | own renderer for land | **7 FPS** |
 | 27 Dec 17:03 | own renderer for everything | **9.5 to 11.3 FPS**, first monster killed |
-| 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **19.5 to 21.7 FPS** at its best, **10 to 15** while exploring and swimming |
+| 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **25 FPS** at its best, **10 to 15** while exploring and swimming |
+| 29 Dec | memory: start small, grow when needed | about 65 MB less (cloud), fewer long pauses |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, 10 FPS, 20 FPS (not everywhere yet).
 
@@ -34,6 +35,7 @@ The 29 December numbers are from a night scene.
 ## Open
 
 - **20 FPS everywhere.** Exploring is slower because new land is built all the time, and water still uses the older drawing code.
+- **World speed 100%.** With 25 FPS standing still, time in the world runs at about 67%.
 - **Full speed within one minute.** It takes about two minutes or more now, while the compiler is busy.
 - **1000 FPS on the cloud test machine.** At 375.
 - Smoother walking, own login on Microsoft's page, servers.
@@ -41,6 +43,7 @@ The 29 December numbers are from a night scene.
 
 ## Tried and dropped
 
+- A hard lower memory limit: 184 MB is fine at the start, but far travel, Nether and End need up to 315 MB, so the game would crash.
 - Building the slow Java 25 with better compiler settings: the own Java 24 made it pointless.
 - The thorough compiler (C2): faster in the end, but it takes too long to get there on one core.
 - Rewriting the renderer in Rust: the language is not the limit, the processor is.

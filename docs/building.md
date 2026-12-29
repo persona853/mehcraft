@@ -39,6 +39,7 @@ After changing `MehPatch.java`, update the two numbers in its safety check (47 a
 | `tools/scenes.sh NAME` | visits every place in `/tmp/scenes.txt` (example: `tools/scenes.txt`) and takes pictures |
 | `tools/resize.sh`, `tools/reenter.sh` | window sizes, leaving and entering again |
 | `tools/pk.sh` | runs the real package from `/tmp/pk`, exactly like Meh |
+| `tools/memory.sh NAME "java settings"` | walks around and measures memory and clean-up pauses. `tools/big-blocks.c` lists big blocks outside Java |
 | `tools/cg.sh`, `tools/cmpb.sh`, `land/bench.sh` | counts instructions for one picture on a simulated Pentium M |
 | `tools/Jf.java`, `tools/profile.jfc` | reads Java's own recorder: which methods take the time |
 
