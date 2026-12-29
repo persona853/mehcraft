@@ -77,6 +77,8 @@ The plan for the next version, with a name of its own: Mehva, an OpenJDK for com
 | 20 to 30 seconds after | 22 and 17 | 25 and 24 |
 | menu ready after | 42 and 57 s | 47 and 62 s |
 
+**Result on Meh, 29 December: worse.** So the current one stays, as the rule says. The cloud, even slowed down, did not show this. `MEHVA=1` still works, but nothing uses it by itself.
+
 After 14 times 10 seconds in a world, start.sh prints a line with `SCORE`, to compare two starts on Meh.
 
 ## Did we check the recipe?

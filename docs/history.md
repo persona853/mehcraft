@@ -26,6 +26,9 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec | the layers from 17:44 are back, plus remembered water | they were not the reason for the dips, new land was. Cloud at the speed of Meh: standing 22 → 26 FPS, walking in new land 12.7 → 16.5. Not measured on Meh yet |
 | 29 Dec | green edges of grass blocks | lost while standing still, because they are exactly as far away as the dirt behind them. Fixed |
 | 29 Dec 20:45 | Mehcraft for 64-bit Windows | runs in Wine in the cloud: menu after 9 s, 904 FPS. Not tried on a real PC yet |
+| 29 Dec 20:54 | Windows version on a real PC without a graphics card | **2502 FPS** standing still, best 10 seconds 2143 |
+| 29 Dec 21:32 | layers, water and "the picture goes first" together on Meh | "the fastest and stablest build". No numbers written down yet |
+| 29 Dec 21:41 | Mehva try-out 1, compile sooner | faster in the cloud, **worse on Meh**. Not used |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
@@ -58,3 +61,4 @@ The 29 December numbers are from a night scene.
 - Building the slow Java 25 with better compiler settings: the own Java 24 made it pointless.
 - The thorough compiler (C2): faster in the end, but it takes too long to get there on one core.
 - Rewriting the renderer in Rust: the language is not the limit, the processor is.
+- Compiling code after 40 runs instead of 200 (`MEHVA=1`): warmer sooner in the cloud, worse on Meh.
