@@ -20,10 +20,6 @@ Measured on Meh himself, 29 December 2026.
 
 **Certificate: Sir Meh is bomb-proof.** Known weaknesses: spiders and one plug.
 
-## On a normal PC
-
-There is a version for 64-bit Windows too, that updates itself: get [Mehcraft.zip](https://github.com/persona853/mehcraft/raw/main/win/Mehcraft.zip), open it, double-click `Mehcraft.bat`. More in [docs/windows.md](docs/windows.md).
-
 ## What is this?
 
 Minecraft Java 26.4.1 on **Meh**, a netbook from 2008 that should not be able to run it.
@@ -58,6 +54,10 @@ The first start downloads Minecraft from Mojang (about 200 MB) and prepares it, 
 Something wrong? See [docs/problems.md](docs/problems.md).
 
 **You own Minecraft?** Then there is [Mehcraft Full](docs/full.md): your own account, no time limit, all worlds. The sign-in is done by [Prism Launcher](https://prismlauncher.org), thank you!
+
+## On a normal PC
+
+There is a version for 64-bit Windows too, that updates itself: get [Mehcraft.zip](https://github.com/persona853/mehcraft/raw/main/win/Mehcraft.zip), open it, double-click `Mehcraft.bat`. More in [docs/windows.md](docs/windows.md).
 
 ## How can this work?
 
