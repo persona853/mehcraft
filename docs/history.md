@@ -21,6 +21,7 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec 17:28 | after remembered land and the menu trick | **34 FPS** in his own world, standing still in a flat place |
 | 29 Dec | world behind menus drawn twice a second | inventory near water 245 → 400 FPS (cloud) |
 | 29 Dec 17:44 | hand and hotbar as layers, writing past the cache, limit 60 | cloud: standing still 400 → 1129 FPS. **Meh: worse in the forest**, dips to 5 FPS instead of a steady 22. Taken back the same evening |
+| 29 Dec 19:35 | the picture goes first, inventing new land gets what is left | walking in new land, cloud slowed down to the speed of Meh: average 6.8 → 12.4 FPS, worst 5.9 → 9.9. Loading and joining unchanged. Not measured on Meh yet |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 

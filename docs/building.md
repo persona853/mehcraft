@@ -40,3 +40,10 @@ After changing `MehPatch.java`, update the two numbers in its safety check (49 a
 A cloud PC is noisy, its speed changes by up to 60%. Counting instructions is more honest. Rule of thumb: Java is about 10 times slower on Meh, drawing 15 to 20 times.
 
 **Publishing:** run `tools/pk.sh` first, then commit `mehcraft.tgz` and `sum` together. `pack.sh` refuses to pack game files.
+
+## Testing at the speed of Meh
+
+A fast machine hides stutter. Two things are needed to see it:
+
+- **A brake.** Linux can limit a group of programs: `cpu.cfs_period_us` 10000 and `cpu.cfs_quota_us` 1250 on one core gives about the frame rate of Meh. Slow it down from the first second, not only inside the world. Pausing the game with signals is too coarse and makes stutter of its own.
+- **Land that does not exist yet.** The ready-made world hides the most expensive part of walking, because its land is already there. `tools/newworld.py FOLDER` keeps the land around the player and removes the rest, so it has to be invented while walking.

@@ -74,7 +74,7 @@ P=$!
 # The loading thread is born from the logo thread, so this has to wait until it exists.
 ( while kill -0 $P 2>/dev/null; do
     if cat /proc/$P/task/*/comm 2>/dev/null | grep -q Worker-Main; then
-      for t in /proc/$P/task/*; do grep -qx "Render thread" "$t/comm" && renice -n 19 -p "${t##*/}"; done; break
+      for t in /proc/$P/task/*; do grep -qx "Render thread" "$t/comm" && renice -n 10 -p "${t##*/}"; done; break
     fi; sleep 1; done ) >/dev/null 2>&1 &
 say() { S=$(( $(date +%s) - T )); echo "    $((S/60)) min $((S%60)) s: $1"; }
 step() { while ! grep -q "$1" run/out.log; do kill -0 $P 2>/dev/null || return 1; sleep 1; done; say "$2"; }
@@ -90,16 +90,31 @@ slow() {
     echo "      memory cleaning $GC | from disk $((SW - ${SL:-$SW})) times | $(awk '/MHz/{print int($4) " MHz"; exit}' /proc/cpuinfo)"
   fi; GL=$GN; SL=$SW
 }
-# A world: its own clock, and once inside everybody gets the same share of the processor.
+# Inside a world the picture goes first, then the world itself, and inventing new land gets what is left.
+# Without this, new land takes half the processor and the frame rate halves while walking. A normal user can only move
+# threads back, never forward: that is why the picture waits at 10 and not at 19 while loading.
+# The first 40 seconds everybody gets the same, so the land around you is there quickly.
+# Threads come and go, so this looks again every ten seconds, but only touches the ones it has not seen yet.
+share() {
+  ROUND=$(( ${ROUND:-0} + 1 )); [ $ROUND = 5 ] && SEEN=; A1=; A2=; A3=
+  for t in /proc/$P/task/*; do i=${t##*/}; case "$SEEN" in *" $i "*) continue;; esac
+    n=; read -r n < "$t/comm" || continue; SEEN="$SEEN $i "
+    case "$n" in "Render thread") A1="$A1 $i";; Worker-Main*|IO-Worker*) A3="$A3 $i";; *) A2="$A2 $i";; esac
+  done 2>/dev/null
+  if [ $ROUND -lt 5 ] || [ "$EQUAL" ]; then A1="$A1$A2$A3"; A2=; A3=; fi
+  [ "$A1" ] && renice -n 10 -p $A1; [ "$A2" ] && renice -n 12 -p $A2; [ "$A3" ] && renice -n 19 -p $A3
+} >/dev/null 2>&1
+ROUND=0; SEEN=
+# A world: its own clock, and once inside the processor is shared out.
 ( Q=; while kill -0 $P 2>/dev/null; do sleep 1
     # a server: there is no world to open here, the frame rate just starts
-    if [ "$Q" != 4 ] && grep -q "mehfast\] fps" run/out.log; then Q=4; echo "    YOU ARE IN!"; for t in /proc/$P/task/*; do renice -n 19 -p "${t##*/}"; done >/dev/null 2>&1; fi
+    if [ "$Q" != 4 ] && grep -q "mehfast\] fps" run/out.log; then Q=4; echo "    YOU ARE IN!"; share; fi
     if [ -z "$Q" ]; then grep -q "OPENING A WORLD" run/out.log && { Q=1; T=$(date +%s); echo "    Opening the world. It looks frozen, that is normal"; }
     elif [ $Q = 1 ]; then if grep -q "Failed to load datapacks" run/out.log; then echo "=== the world did not open, because:"; grep -A40 "Failed to load datapacks" run/out.log | grep -E "Exception|Error|Caused" | head -6 | cut -c1-200; break; fi
       grep -q "WORLD RULES READY" run/out.log && { Q=2; say "world rules loaded"; }
     elif [ $Q = 2 ]; then grep -q "Starting integrated" run/out.log && { Q=3; say "blocks and models loaded"; }
-    elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; for t in /proc/$P/task/*; do renice -n 19 -p "${t##*/}"; done >/dev/null 2>&1; }
-    else sleep 9; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
+    elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; share; }
+    else sleep 9; share; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
   done ) &
 wait $P; C=$?; say "game closed, code $C"
 if [ -s "$A.new" ] && { [ $C -lt 128 ] || [ $C -eq 255 ]; }; then mv "$A.new" "$A" && sync && echo "    Classes saved: the next start is faster."; fi

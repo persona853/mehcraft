@@ -11,6 +11,7 @@
 | the world did not open | `sh err` shows why. Get it with `wget -O err https://github.com/persona853/mehcraft/raw/main/err` |
 | the game or the desktop stopped | `sh why` shows why. Get it with `wget -O why https://github.com/persona853/mehcraft/raw/main/why` |
 | wrong picture | start with `OLDDRAW=1 sh mehcraft-game/start.sh`. If it is right then, it is our renderer |
+| new land appears too late while walking | the picture goes first and land building waits (`share` in start.sh). `EQUAL=1 sh mehcraft-game/start.sh` gives everybody the same again |
 | blurry instead of blocky | that is the smoothing, `SMOOTH=0 sh mehcraft-game/start.sh` turns it off |
 | a line with SLOW | under 13 FPS the terminal says what took the time: which part used the processor, how long Java cleaned its memory, and how often the disk had to help |
 | still broken | `OLDJAVA=1 sh mehcraft-game/start.sh`, or `sh mehcraft-game/start.sh normal` |
