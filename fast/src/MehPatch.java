@@ -96,7 +96,11 @@ public class MehPatch {
             public void accept(CodeBuilder b, CodeElement e) { b.with(e); } }));
         // A menu is open: leave the world behind it as it was
         t.put("net/minecraft/client/renderer/extract/LevelExtractor", first("extract", b -> b.invokestatic(FAST, "frozen", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
+        // The hotbar layer: built and drawn ten times a second
+        t.put("net/minecraft/client/gui/Gui", first("extractRenderState", b -> b.invokestatic(FAST, "hudOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
+        t.put("net/minecraft/client/gui/render/GuiRenderer", first("render", b -> b.invokestatic(FAST, "hudOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
         t.put("net/minecraft/client/renderer/GameRenderer", first("renderLevel", b -> b.invokestatic(FAST, "frozen", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
+        t.merge("net/minecraft/client/renderer/GameRenderer", start().andThen(first("render3dHud", b -> b.invokestatic(FAST, "handOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_))), (x, y) -> x.andThen(y));
         time(t, "net/minecraft/client/Minecraft", "tick", "()V", 0);
         time(t, "net/minecraft/client/renderer/GameRenderer", "extract", null, 1);
         time(t, "net/minecraft/client/renderer/LevelRenderer", "render", null, 2);
@@ -141,7 +145,7 @@ public class MehPatch {
                 o.putNextEntry(new ZipEntry(e.getKey() + ".class")); o.write(n); o.closeEntry();
             }
         }
-        if (done.size() != 49 || done.values().stream().mapToInt(x -> x).sum() != 104) throw new IOException("some changes did not fit: " + done);
+        if (done.size() != 51 || done.values().stream().mapToInt(x -> x).sum() != 107) throw new IOException("some changes did not fit: " + done);
         Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("    changed " + t.size() + " classes: " + done);
     }

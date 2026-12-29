@@ -19,13 +19,15 @@ The game still thinks it talks to OpenGL. Every drawing call is offered to our c
 3. **Near to far, with a rough depth map.** For every 8x8 pixels it remembers the farthest thing drawn. What lies completely behind is skipped before any pixel is touched.
 4. **Ready-made shapes.** Thousands of faces share the same size and texture place. That part is prepared once per shape.
 5. **Four pixels at a time** with SSE2, and light and fog per face instead of per pixel.
-6. **Straight to the screen.** The finished picture goes to the window through shared memory (XShm), without OpenGL. Two pictures take turns: while the screen copies one, the next is painted.
+6. **Straight to the screen.** The finished picture is written with SSE2 streaming stores, past the small cache. The finished picture goes to the window through shared memory (XShm), without OpenGL. Two pictures take turns: while the screen copies one, the next is painted.
 7. **Remembered land.** Standing still, mining or in a menu, the land is the same as in the last picture. Then only its pixels are put back. Everything the land depends on is compared first: camera, fog, light, textures and the list of cubes. A changed block or a flickering torch means a new drawing.
 8. **Calmer animations.** Moving water changes its look once every 1.5 seconds, light four times per second.
 
 **Smooth stretching.** Just before the hotbar and menus are drawn, a copy of the world alone is kept. When the picture is made twice as big, pixels that are still the same as in the copy are world and get mixed with their neighbours. The rest is text and stays sharp. `SMOOTH=0` turns it off.
 
 **The number in the corner** is the frame rate: green from 20, yellow from 10, red below. `FPS=0` hides it. It counts every picture that goes to the screen, none are made up in between. With a menu open it counts the pictures of the menu, see the next part.
+
+**Layers.** The hotbar, hearts and crosshair are drawn new 10 times a second. The pixels they changed are kept and put on the pictures in between, over a freshly drawn world. The hand gets the same treatment, but only after it has been still for 0.6 seconds: a turn, a swing, another item or damage, and it is drawn every time again. So these parts can be up to 0.1 seconds late.
 
 **Menus.** With an inventory, a chest or another menu open, the world behind it is only drawn twice a second. In between, the kept copy is the background and only the menu is new. The game itself goes on at normal speed, only the picture behind the menu waits. Not in the chat. `LIVE=1` turns this off.
 

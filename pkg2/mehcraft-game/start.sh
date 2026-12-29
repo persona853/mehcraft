@@ -45,6 +45,7 @@ if [ -z "$FULL" ] && [ ! -f run/looks-3 ] && [ -f run/options.txt ]; then   # on
   for o in maxFps:30 vignette:false improvedFog:false cutoutLeaves:false chunkSectionFadeInTime:0.0 bobView:false attackIndicator:0; do sed -i "/^${o%%:*}:/d" run/options.txt; echo "$o" >> run/options.txt; done; touch run/looks-3
 fi
 if [ -z "$FULL" ] && [ ! -f run/looks-4 ] && [ -f run/options.txt ]; then sed -i "s/^maxFps:30$/maxFps:40/" run/options.txt; touch run/looks-4; fi
+if [ -z "$FULL" ] && [ ! -f run/looks-5 ] && [ -f run/options.txt ]; then sed -i "s/^maxFps:[34]0$/maxFps:60/" run/options.txt; touch run/looks-5; fi
 WD=$G/run/saves/Demo_World
 if [ -z "$FULL" ] && [ -f "$HERE/world.tgz" ] && [ ! -f "$WD/ready-made" ]; then
   mkdir -p "$G/run/saves"

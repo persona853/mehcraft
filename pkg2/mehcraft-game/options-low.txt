@@ -24,7 +24,7 @@ realmsNotifications:false
 telemetryOptInExtra:false
 graphicsPreset:"custom"
 preferredGraphicsBackend:"opengl"
-maxFps:40
+maxFps:60
 vignette:false
 improvedFog:false
 cutoutLeaves:false

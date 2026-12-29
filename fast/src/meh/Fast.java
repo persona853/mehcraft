@@ -164,7 +164,19 @@ public final class Fast {
         Minecraft mc = Minecraft.getInstance(); net.minecraft.client.gui.screens.Screen s = mc.gui.screen();
         frozen = FREEZE && SMOOTH && copied && scale == 2 && mc.level != null && s != null && !(s instanceof net.minecraft.client.gui.screens.ChatScreen) && t - worldAt < 500_000_000L;
         if (!frozen) worldAt = t;
+        // no menu: the hotbar, hearts and the rest are drawn new ten times a second and kept as a layer in between
+        boolean could = FREEZE && SMOOTH && copied && scale == 2 && mc.level != null && s == null && mc.gui.overlay() == null;
+        hudOld = could && hudKept && t - hudAt < 100_000_000L; hudNew = could && !hudOld; if (hudNew) hudAt = t; if (!could) hudKept = false;
+        // the hand: the same, but only while nothing about it changes. Any turn, swing or other item means drawing it every time again
+        net.minecraft.client.player.LocalPlayer p = mc.player; boolean calm = could && p != null && !p.isSwinging() && !p.isUsingItem() && p.hurtTime == 0 && !p.isOnFire() && !p.isUnderWater();
+        if (calm) { float x = p.getXRot(), y = p.getYRot(); Object a = p.getMainHandItem(), b = p.getOffhandItem(), c = mc.options.getCameraType(); if (x != rx || y != ry || a != ia || b != ib || c != view) { rx = x; ry = y; ia = a; ib = b; view = c; calm = false; } }
+        if (!calm) busyAt = t; calm = t - busyAt > 600_000_000L; handOld = calm && hudOld && handKept; handNew = calm && !handOld; if (!calm) handKept = false;
     }
+    private static boolean handOld, handNew, handKept; private static long busyAt; private static float rx, ry; private static Object ia, ib, view;
+    public static boolean handOld() { return handOld; }
+    private static boolean hudOld, hudNew, hudKept; private static long hudAt;
+    /** True: leave the hotbar layer out this time, the kept one is used. */
+    public static boolean hudOld() { return hudOld; }
     /** True: leave the world out this time. */
     public static boolean frozen() { return frozen; }
     public static void frame() {
@@ -205,7 +217,8 @@ public final class Fast {
         long t = System.nanoTime(); SPENT[depth == 0 ? PART.length - 1 : OPEN[depth - 1]] += t - mark; mark = t;
     }
     private static final boolean SMOOTH = Boolean.getBoolean("meh.smooth");
-    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; if (k == 4 && SMOOTH && own && DRAW && scale == 2) copied = world(frozen) != 0; }
+    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; if (k == 4 && SMOOTH && own && DRAW && scale == 2) { int w = world(frozen ? 1 : (hudOld ? 2 : hudNew ? 3 : 0) + (handOld ? 4 : handNew ? 8 : 0)); copied = w != 0; if (handNew) handKept = (w & 2) != 0; }
+        if (k == 3 && handNew) hand(); }
     public static void out(int k) { if (Thread.currentThread() != painter || depth == 0 || OPEN[depth - 1] != k) return; lap(k > 1); depth--; }
     private static Map<String, Long> cpu = new HashMap<>(); private static long total;
     /** Who used the processor: our threads by name, and all other programs. */
@@ -248,12 +261,13 @@ public final class Fast {
     public static void changed(int id) { if (own) touched(id); }
     public static void glClear(int mask) { if (!own || !DRAW || clear(mask) == 0) org.lwjgl.opengl.GL11C.glClear(mask); }
     /** Everything up to now is the world, what comes next is text and menus. */
-    private static native int world(boolean again);
+    private static native int world(int how);
+    private static native void hand();
     private static native int show(int texture, int w, int h);
     private static boolean shown;
     /** The finished small picture goes to the window twice as big. True: done, OpenGL has nothing left to show. */
     public static boolean present(int id, com.mojang.renderpearl.api.textures.GpuTextureView v) {
-        shown = own && scale == 2 && show(id, v.getWidth(0), v.getHeight(0)) != 0;
+        int how = own && scale == 2 ? show(id, v.getWidth(0), v.getHeight(0)) : 0; shown = how != 0; if (hudNew) hudKept = (how & 2) != 0; if (!shown) hudKept = false;
         if (!shown) handOver();   // the menu is shown by OpenGL, and our part of it has to be in there
         return shown;
     }
