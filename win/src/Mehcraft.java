@@ -53,7 +53,7 @@ public class Mehcraft {
             for (String l; (l = r.readLine()) != null; ) { w.println(l);
                 if (l.contains("TITLE SCREEN")) System.out.printf("    Title screen after %.0f s%n", (System.nanoTime() - t) / 1e9);
                 Matcher m = Pattern.compile("\\[mehfast\\] fps ([0-9.]+)").matcher(l); if (m.find()) { double f = Double.parseDouble(m.group(1)); if (f > best) best = f; System.out.printf(Locale.ROOT, "    %.0f FPS   (best 10 seconds so far: %.0f)%n", f, best); }
-                else if (l.contains("ms per picture") || l.contains("no block renderer") || l.contains("cannot draw straight")) System.out.println("      " + l.replaceFirst(".*\\[mehfast\\] ", "")); } }
+                else if (l.contains("sent to Windows") || l.contains("ms per picture") || l.contains("no block renderer") || l.contains("cannot draw straight")) System.out.println("      " + l.replaceFirst(".*\\[mehfast\\] ", "")); } }
         int c = g.waitFor(); System.out.println("Game closed, code " + c);
         if (c != 0) { List<String> all = Files.readAllLines(log); System.out.println("=== what went wrong (all of it: " + log + ") ==="); all.stream().filter(l -> !l.startsWith("\tat ")).skip(Math.max(0, all.stream().filter(l -> !l.startsWith("\tat ")).count() - 15)).forEach(System.out::println); }
         return c;

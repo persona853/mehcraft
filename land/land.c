@@ -592,18 +592,17 @@ JNIEXPORT jint JNICALL Java_meh_Fast_shape(JNIEnv *env, jclass cls, jint mode, j
     }
     _mm_setcsr(csr); Cd = 1; if (wz) Z[zi].d = 1; return 1;
 }
+static int done, again;   /* see late() */
 /* ---- showing the picture: every pixel twice as big, straight to the window ---- */
 #ifdef _WIN32
-/* Windows: two pictures in memory that GDI can copy to the window. Same idea as on Linux below */
-typedef struct { char *data; int bytes_per_line; HBITMAP map; HDC dc; } Pic;
-static Pic pics[2], *imgs[2]; static int turn, iw, ih, dead; static HWND win;
-#define img imgs[turn]
-static int window(HWND w, int ww, int wh) {
-    HDC d = GetDC(w); BITMAPINFO bi; memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = ww; bi.bmiHeader.biHeight = -wh; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; int ok = d != 0;
-    for (turn = 0; turn < 2; turn++) { Pic *p = pics + turn; if (p->dc) DeleteDC(p->dc); if (p->map) DeleteObject(p->map); memset(p, 0, sizeof *p); img = p; if (!ok) continue;
-        p->map = CreateDIBSection(d, &bi, DIB_RGB_COLORS, (void**) &p->data, 0, 0); p->dc = CreateCompatibleDC(d); p->bytes_per_line = ww * 4; if (!p->map || !p->dc || !p->data) ok = 0; else SelectObject(p->dc, p->map); }
-    turn = 0; if (d) { RECT r; if (GetClientRect(w, &r)) FillRect(d, &r, (HBRUSH) GetStockObject(BLACK_BRUSH)); ReleaseDC(w, d); } win = w; iw = ww; ih = wh; return ok;
-}
+/* Windows: a second thread stretches and shows. Windows takes longer to accept a picture than we need to make one, and a PC has more than one
+ * core. Three pictures go round: one being made, one waiting, one being shown. If a newer one is finished first, the waiting one is never shown,
+ * which is also what Windows itself does with everything above the speed of the screen */
+typedef struct { u32 *pic, *world; int cap, w, h, soft, ws; HWND win; } Job; static Job jobs[3]; static int making, waiting = 1, showing = 2;
+static int full, renum, dead; static HWND win; static CRITICAL_SECTION lock; static CONDITION_VARIABLE wake;
+static DWORD WINAPI shower(void *);
+static void renumber(void) { EnterCriticalSection(&lock); renum = 1; LeaveCriticalSection(&lock); WakeConditionVariable(&wake); }
+static int submit(const u32 *pic, int w, int h, int soft, HWND wi);
 #else
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -621,6 +620,7 @@ static GC gc; static Display *dpy; static Window win; static int iw, ih, dead, o
 static int onError(Display *d, XErrorEvent *e) { oops = 1; return 0; }
 /* two pictures in memory that the screen can read directly (XShm), made again when the window changes size */
 static int window(Display *d, Window w, int ww, int wh) {
+    done = 0;
     static int got; if (!got) { got = 1; void *x = dlopen("libX11.so.6", RTLD_NOW), *e = dlopen("libXext.so.6", RTLD_NOW); (void) x; (void) e; }
     XWindowAttributes a; if (!p_XGetWindowAttributes(d, w, &a) || (a.depth != 24 && a.depth != 32) || a.visual->red_mask != 0xff0000 || a.visual->blue_mask != 0xff || !p_XShmQueryExtension(d)) return 0;
     for (turn = 0; turn < 2; turn++) if (img) { p_XShmDetach(dpy, &seg); p_XSync(dpy, False); shmdt(seg.shmaddr); img->data = 0; img->f.destroy_image(img); img = 0; } turn = 0; if (gc) { p_XFreeGC(dpy, gc); gc = 0; }
@@ -654,25 +654,28 @@ JNIEXPORT void JNICALL Java_meh_Fast_hand(JNIEnv *e, jclass k) { hbOk = 0; if (!
  * +16 (with 1) and put the kept hotbar layer on top: nothing has changed at all. +4 put the kept hand first, +8 the hand was drawn new, keep it. Returns 1, +2 if there is a hand to keep.
  * 1 = a menu is open and the game did not draw the world this time. Our copy becomes the background. 0: there is no copy that fits */
 static int wcW, wcH;
+/* Nothing has changed since the last picture (17, see below): the finished, stretched picture is still in memory and only has to be shown again.
+ * done: that picture is complete and has this size. again: show it again. If that is not possible after all, late() brings our picture back first */
+static void late(void) { int y; if (!again) return; again = 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; if (hud.w == W && hud.h == H) layerPut(&hud); }
 JNIEXPORT jint JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k, jint how) {
-    int y, h = (how >> 2) & 3, top = how & 16, got = 1; how &= 3; hudKeep = 0; if (!Cv || !col) return 0;
+    int y, h = (how >> 2) & 3, top = how & 16, got = 1; how &= 3; again = 0; hudKeep = 0; if (!Cv || !col) return 0;
     if (h & 1 && hand.w == W && hand.h == H) { layerPut(&hand); Cd = 1; }
     if (h & 2) { hand.w = 0; if (hbOk == W) layerTake(&hand, hb, W, W * H / 3); hbOk = 0; if (hand.w) got = 3; }
-    if (how == 1) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; if (top && hud.w == W && hud.h == H) layerPut(&hud); return 1; }
+    if (how == 1) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; if (top && done == W * 4096 + H) { again = 1; return 1; } for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; if (top && hud.w == W && hud.h == H) layerPut(&hud); return 1; }
     if (have) return got; hudKeep = how == 3; WS = W + 8; wcW = 0;
     if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return 0; } wcr = WS * (H + 2); }
     for (y = 0; y < H; y++) { u32 *o = wc + (y + 1) * WS + 4; memcpy(o, col + y * W, W * 4); o[-1] = o[0]; o[W] = o[W - 1]; }
     memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1; wcW = W; wcH = H; if (how == 2 && hud.w == W && hud.h == H) { layerPut(&hud); Cd = 1; } return got;
 }
 /* _mm_stream: writes go to memory without reading the old contents first and without pushing everything else out of the small cache */
-static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, int w, int h) {
+static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, int w, int h, const u32 *world, int ws) {
     const __m128i gm = _mm_set1_epi32(0x0000ff00), bm = _mm_set1_epi32(0xff); int x, y, k;
 #define SWAP(p) _mm_or_si128(_mm_and_si128(p, gm), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, bm), 16), _mm_and_si128(_mm_srli_epi32(p, 16), bm)))
 #define Q(a, b) _mm_avg_epu8(a, _mm_avg_epu8(a, b))
     for (y = 0; y < h; y++) {
-        int r = h - 1 - y; const u32 *p = pic + r * w, *m = wc + (r + 1) * WS + 4;
+        int r = h - 1 - y; const u32 *p = pic + r * w, *m = world + (r + 1) * ws + 4;
         for (k = 0; k < 2; k++) {
-            const u32 *n = k ? m - WS : m + WS; __m128i *t = (__m128i*) (to + (y * 2 + k) * bpl);
+            const u32 *n = k ? m - ws : m + ws; __m128i *t = (__m128i*) (to + (y * 2 + k) * bpl);
             __m128i last = _mm_loadu_si128((__m128i*) (m - 4)); last = Q(last, _mm_loadu_si128((__m128i*) (n - 4)));
             __m128i a = _mm_load_si128((__m128i*) m); a = Q(a, _mm_load_si128((__m128i*) n));
             for (x = 0; x < w; x += 4, t += 2) {
@@ -685,23 +688,53 @@ static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, 
         }
     }
 }
+/* the same without mixing: every pixel becomes four */
+static void plain(const u32 *from, char *to, int bpl, int w, int h) {
+    const __m128i g = _mm_set1_epi32(0x0000ff00), b = _mm_set1_epi32(0xff); int x, y;
+    for (y = 0; y < h; y++) { const __m128i *s = (__m128i*) (from + (h - 1 - y) * w); char *o = to + y * 2 * bpl; __m128i *t = (__m128i*) o;
+        for (x = 0; x < w; x += 4, t += 2) { __m128i p = _mm_loadu_si128(s++); p = _mm_or_si128(_mm_and_si128(p, g), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, b), 16), _mm_and_si128(_mm_srli_epi32(p, 16), b))); _mm_storeu_si128(t, _mm_unpacklo_epi32(p, p)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(p, p)); }
+        memcpy(o + bpl, o, w * 8); }
+}
 /* the small FPS number in the corner: 3x5 dots per digit, one digit is 15 bits */
-static void counter(char *to, int bpl, int w, int h) {
+static volatile int fpsNow = -1;
+/* one more finished picture. 1: there is a new number */
+static int countOne(void) { static double t0; static int n; double t = clock_ms(); n++; if (!t0) t0 = t; if (t - t0 < 1000) return 0; fpsNow = (int) (n * 1000 / (t - t0) + 0.5); n = 0; t0 = t; return 1; }
+static void counter(char *to, int bpl, int w, int h, int old) {
     static const u16 font[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
-    static double t0; static int n, fps = -1, off = -1; int i, x, y, k = 3, d[4], c = 0; double t;
-    if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 60 || h < 30) return;
-    n++; t = clock_ms(); if (!t0) t0 = t; if (t - t0 >= 1000) { fps = (int) (n * 1000 / (t - t0) + 0.5); n = 0; t0 = t; } if (fps < 0) return;
-    i = fps > 9999 ? 9999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
+    static int off = -1, was = -1; const int fps = fpsNow; static u32 under[24][72]; int i, x, y, k = 3, d[5], c = 0;
+    if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 80 || h < 30) return;
+    if (old && fps == was) return; was = fps;   /* the same picture and the same number: it is already there */
+    for (y = 0; y < 24; y++) { u32 *o = (u32*) (to + (y + 3) * bpl) + 3; if (old) memcpy(o, under[y], 69 * 4); else memcpy(under[y], o, 69 * 4); } if (fps < 0) return;
+    i = fps > 99999 ? 99999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
     for (y = 3; y < 3 + 7 * k; y++) { u32 *o = (u32*) (to + y * bpl); for (x = 3; x < 3 + (c * 4 + 1) * k; x++) o[x] = (o[x] >> 2) & 0x3F3F3F; }
     for (i = 0; i < c; i++) for (y = 0; y < 5 * k; y++) { u32 *o = (u32*) (to + (y + 3 + k) * bpl) + 3 + k + i * 4 * k; for (x = 0; x < 3 * k; x++) if (font[d[c - 1 - i]] >> (14 - (y / k * 3 + x / k)) & 1) o[x] = fps >= 20 ? 0x55FF55 : fps >= 10 ? 0xFFFF55 : 0xFF5555; }
 }
+#ifdef _WIN32
+static int submit(const u32 *pic, int w, int h, int soft, HWND wi) {
+    static int ready; if (!ready) { InitializeCriticalSection(&lock); InitializeConditionVariable(&wake); HANDLE t = CreateThread(0, 0, shower, 0, 0, 0); if (!t) return 0; CloseHandle(t); ready = 1; }
+    Job *j = jobs + making; int n = (w + 8) * (h + 2); if (n > j->cap) { free(j->pic); free(j->world); j->pic = malloc(n * 4); j->world = malloc(n * 4); j->cap = j->pic && j->world ? n : 0; if (!j->cap) return 0; }
+    memcpy(j->pic, pic, w * h * 4); if (soft) memcpy(j->world, wc, WS * (h + 2) * 4); j->w = w; j->h = h; j->soft = soft; j->ws = WS; j->win = wi;
+    EnterCriticalSection(&lock); int k = making; making = waiting; waiting = k; full = 1; LeaveCriticalSection(&lock); WakeConditionVariable(&wake); return 1;
+}
+static DWORD WINAPI shower(void *x) {
+    HDC mem = 0, d = 0; HBITMAP map = 0; char *data = 0; int iw = 0, ih = 0, n = 0; HWND w = 0; double t0 = clock_ms();
+    for (;;) { int isNew; EnterCriticalSection(&lock); while (!full && !(renum && iw)) SleepConditionVariableCS(&wake, &lock, INFINITE); isNew = full; if (full) { int k = showing; showing = waiting; waiting = k; full = 0; } renum = 0; LeaveCriticalSection(&lock);
+        Job *j = jobs + showing;
+        if (isNew) { if (j->win != w) { w = j->win; d = GetDC(w); iw = 0; }
+            if (iw != j->w * 2 || ih != j->h * 2) { BITMAPINFO bi; memset(&bi, 0, sizeof bi); iw = j->w * 2; ih = j->h * 2; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = iw; bi.bmiHeader.biHeight = -ih; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+                if (mem) DeleteDC(mem); if (map) DeleteObject(map); map = CreateDIBSection(d, &bi, DIB_RGB_COLORS, (void**) &data, 0, 0); mem = CreateCompatibleDC(d); if (!map || !mem || !data) { iw = 0; fprintf(stderr, "[mehfast] cannot draw straight to the window\n"); continue; } SelectObject(mem, map);
+                RECT r; if (GetClientRect(w, &r)) FillRect(d, &r, (HBRUSH) GetStockObject(BLACK_BRUSH)); }
+            if (j->soft) smooth(j->pic, data, iw * 4, j->w, j->h, j->world, j->ws); else plain(j->pic, data, iw * 4, j->w, j->h); _mm_sfence(); }
+        counter(data, iw * 4, iw, ih, !isNew); BitBlt(d, 0, 0, iw, ih, mem, 0, 0, SRCCOPY); GdiFlush(); n++;
+        double t = clock_ms(); if (t - t0 >= 10000) { fprintf(stderr, "[mehfast] sent to Windows: %.0f a second\n", n * 1000 / (t - t0)); n = 0; t0 = t; }
+    } return 0;
+}
+#endif
 JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jint w, jint h) { TIMER(3) tprint(); 
     int j, x, y; if (dead || !start() || w & 3) return 0;
 #ifdef _WIN32
     static HDC (WINAPI *cur)(void); if (!cur) { cur = (HDC (WINAPI*)(void)) GetProcAddress(GetModuleHandleA("opengl32.dll"), "wglGetCurrentDC"); if (!cur) { dead = 1; return 0; } }
-    HDC d = cur(); HWND wi = d ? WindowFromDC(d) : 0; if (!wi) return 0;
-    if ((wi != win || iw != w * 2 || ih != h * 2) && !window(wi, w * 2, h * 2)) { dead = 1; fprintf(stderr, "[mehfast] cannot draw straight to the window\n"); return 0; }
-    GdiFlush();   /* nobody may still be reading the picture we paint next */
+    HDC d = cur(); HWND wi = d ? WindowFromDC(d) : 0; if (!wi) return 0; if (wi != win) { win = wi; done = 0; }
 #else
     static int xo; if (!xo) { xo = 1; void *a = dlopen("libX11.so.6", RTLD_NOW), *b = dlopen("libXext.so.6", RTLD_NOW), *g = dlopen("libGL.so.1", RTLD_NOW);
 #define LX(r,n,args) if (!(p_##n = (r(*)args) dlsym(a, #n)) && !(p_##n = (r(*)args) dlsym(b, #n)) && !(p_##n = (r(*)args) dlsym(g, #n))) { dead = 1; fprintf(stderr, "[mehfast] no " #n "\n"); return 0; }
@@ -709,22 +742,25 @@ JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jin
     Display *d = p_glXGetCurrentDisplay(); Window wi = p_glXGetCurrentDrawable(); if (!d || !wi) return 0;
     if ((d != dpy || wi != win || iw != w * 2 || ih != h * 2) && !window(d, wi, w * 2, h * 2)) { dead = 1; fprintf(stderr, "[mehfast] cannot draw straight to the window\n"); return 0; }
 #endif
+    if (again && (!done || tex != Ct || w != W || h != H)) late();
+    int fresh = countOne(); (void) fresh;
+    if (again) { again = 0; have = 0; hudKeep = 0;   /* the last picture once more */
+#ifdef _WIN32
+        if (fresh) renumber(); return 1; }
+#else
+        turn = !turn; counter(img->data, img->bytes_per_line, w * 2, h * 2, 1); p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; return 1; }
+#endif
+    done = 0;
     static u32 *pic; static int pr; if (w * h > pr) { free(pic); if (posix_memalign((void**) &pic, 16, w * h * 4)) return 0; pr = w * h; }
     int pk = I1(GL_PIXEL_PACK_BUFFER_BINDING), rl = I1(GL_PACK_ROW_LENGTH); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, 0);
     const u32 *from = pic; if (Cv && tex == Ct && w == W && h == H) from = col; else p_glGetTextureImage(tex, 0, GL_RGBA, GL_UNSIGNED_BYTE, w * h * 4, pic); if (pk) p_glBindBuffer(GL_PIXEL_PACK_BUFFER, pk); if (rl) p_glPixelStorei(GL_PACK_ROW_LENGTH, rl);
-    const __m128i g = _mm_set1_epi32(0x0000ff00), b = _mm_set1_epi32(0xff);
-    int soft = have && from == col, kept = 0; have = 0; if (soft && hudKeep) { layerTake(&hud, wc + WS + 4, WS, W * H); kept = hud.w ? 2 : 0; } hudKeep = 0; if (soft) smooth(from, img->data, img->bytes_per_line, w, h);
-    else for (y = 0; y < h; y++) {
-        const __m128i *s = (__m128i*) (from + (h - 1 - y) * w); char *o = img->data + y * 2 * img->bytes_per_line; __m128i *t = (__m128i*) o;
-        for (x = 0; x < w; x += 4, t += 2) { __m128i p = _mm_loadu_si128(s++); p = _mm_or_si128(_mm_and_si128(p, g), _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, b), 16), _mm_and_si128(_mm_srli_epi32(p, 16), b))); _mm_storeu_si128(t, _mm_unpacklo_epi32(p, p)); _mm_storeu_si128(t + 1, _mm_unpackhi_epi32(p, p)); }
-        memcpy(o + img->bytes_per_line, o, w * 8);
-    }
-    counter(img->data, img->bytes_per_line, w * 2, h * 2);
-    _mm_sfence();
+    int soft = have && from == col, kept = 0; have = 0; if (soft && hudKeep) { layerTake(&hud, wc + WS + 4, WS, W * H); kept = hud.w ? 2 : 0; } hudKeep = 0;
 #ifdef _WIN32
-    BitBlt(d, 0, 0, w * 2, h * 2, img->dc, 0, 0, SRCCOPY);
+    if (!submit(from, w, h, soft, wi)) { dead = 1; return 0; } if (soft) done = w * 4096 + h; return 1 | kept;
 #else
-    p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d);
+    if (soft) smooth(from, img->data, img->bytes_per_line, w, h, wc, WS);
+    else plain(from, img->data, img->bytes_per_line, w, h);
+    counter(img->data, img->bytes_per_line, w * 2, h * 2, 0); if (soft) done = w * 4096 + h;
+    _mm_sfence(); p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; return 1 | kept;
 #endif
-    turn = !turn; (void) j; return 1 | kept;
 }

@@ -22,6 +22,8 @@ Everything is in `%LOCALAPPDATA%\Mehcraft`. Delete that folder and it is gone.
 
 - **Normal Java.** Our own Java exists because nobody makes a fast one for 32-bit processors any more. A PC has the official 64-bit Java 25 with the thorough compiler (C2), which is faster.
 - **Mesa comes along.** The renderer takes over from OpenGL and asks it many small questions. With Mesa on the processor these are cheap, with a graphics card each one means waiting. So the normal mode loads Mesa's `opengl32.dll` before the game does.
+- **A second thread shows the pictures.** Windows takes longer to accept a picture than we need to make one. So one thread makes pictures and another one stretches and sends them. Always the newest one: if two are finished while Windows is busy with one, the older of the two is never sent.
+- **Two numbers.** The number in the corner counts finished pictures, also the ones that are the same as before because nothing moved. The black window also says how many were really sent: `19220 FPS`, `sent to Windows: 11 a second`. Standing still, the first number is only a joke. While walking the two are close together.
 - **No frame limit**, more memory, no sounds.
 
 `win/build.sh` makes the packages on Linux.
