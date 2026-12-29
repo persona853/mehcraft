@@ -70,6 +70,17 @@ export LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 : > run/out.log; rm -f run/gc.log; rm -f run/crash-reports/*; T=$(date +%s); [ "$1" = normal ] && shift; [ $WHO = demo ] && set -- --username Meh --uuid 00000000000000000000000000000000 --accessToken 0 --demo
 (cd run && exec "$RUN" $OPTS $LOGGC $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} ${LIVE:+-Dmeh.live=true} -Dmeh.smooth=$([ "$SMOOTH" = 0 ] && echo false || echo true) -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
 P=$!
+# Laptops switch the touchpad off while keys are pressed, so walking and looking around at once is impossible.
+# Off while playing, back afterwards. "libinput" is the usual driver, syndaemon belongs to the older one.
+if command -v xinput >/dev/null; then PADS=
+  for i in $(xinput list --id-only 2>/dev/null | tr -cd '0-9\n'); do
+    xinput list-props $i 2>/dev/null | grep -q "libinput Disable While Typing Enabled ([0-9]*):[[:space:]]*1" && xinput set-prop $i "libinput Disable While Typing Enabled" 0 2>/dev/null && PADS="$PADS $i"
+  done
+  pkill -STOP -x syndaemon 2>/dev/null && { PADS="$PADS old"; for i in $(xinput list --id-only | tr -cd '0-9\n'); do xinput set-prop $i "Synaptics Off" 0 2>/dev/null; done; }
+  padback() { for i in $PADS; do if [ $i = old ]; then pkill -CONT -x syndaemon; else xinput set-prop $i "libinput Disable While Typing Enabled" 1; fi; done 2>/dev/null; PADS=; }
+  trap padback EXIT; trap 'exit 130' INT TERM HUP
+  [ "$PADS" ] && echo "    Touchpad stays on while you press keys" || echo "    No touchpad setting found to change"
+else echo "    xinput is missing: the touchpad may stop while you press keys"; fi
 # The logo is drawn without a graphics chip and used to steal half the processor from the loading.
 # The loading thread is born from the logo thread, so this has to wait until it exists.
 ( while kill -0 $P 2>/dev/null; do

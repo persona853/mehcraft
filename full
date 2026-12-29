@@ -25,6 +25,9 @@ if ! command -v prismlauncher >/dev/null; then
   fi
   sudo apt-get update; sudo apt-get install --no-install-recommends prismlauncher/trixie-backports || { echo "that did not work, the reason is above"; exit 1; }
 fi
+# a small tool that keeps the touchpad on while keys are pressed. Not having it is no reason to stop
+command -v xinput >/dev/null || { echo "installing xinput (touchpad settings). your password may be asked"
+  sudo apt-get install -y --no-install-recommends xinput || { sudo apt-get update; sudo apt-get install -y --no-install-recommends xinput; } || echo "no xinput, going on without it"; }
 [ -f "$M/icon.png" ] || cp "$M/game/assets/objects/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356" "$M/icon.png" 2>/dev/null
 printf '%s\n' '#!/bin/sh' 'if pgrep -f net.minecraft.client.main.Main >/dev/null; then echo "Minecraft is already running"; else sh "$HOME/mehcraft-game/full.sh"; fi' 'echo; echo "Press Enter to close this window"; read x' > "$M/play-full.sh"
 D=$(xdg-user-dir DESKTOP 2>/dev/null); [ -d "$D" ] && [ "$D" != "$HOME" ] || D=$HOME/Desktop
