@@ -32,7 +32,7 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec 21:45 | version 1.0 saved | `VER=1.0 sh full` goes back to it |
 | 29 Dec 23:00 | unchanged pictures are shown again, world steps on time, small windows allowed (`SIXTY=1`, `SIXTY=2`) | cloud at the speed of Meh, standing in a flat peaceful place: 50 to 121 FPS, small window 92 to 167, world speed 99 to 101%, about 90% of the pictures unchanged. Walking there: about 20 to 50. Not measured on Meh yet |
 | 29 Dec | two bugs of version 1.0 | land stayed bright at night, and blocks in the creative inventory were blank. Both fixed |
-| 30 Dec | Windows: unchanged pictures are not stretched again, a second thread shows them | Wine in the cloud: standing still 1735 → 19220 finished pictures a second, but only about 11 of them are new and sent. Walking 420 to 585 before, 585 to 695 after |
+| 30 Dec | Windows: unchanged pictures are not stretched again, a second thread shows them | Wine in the cloud: standing still 1735 → 19220 finished pictures a second, but only about 11 of them are new and sent. Walking about 420 to 565 before, about 585 after, on a machine with only two cores |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
