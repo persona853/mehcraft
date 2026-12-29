@@ -11,7 +11,7 @@
 | the world did not open | `sh err` shows why. Get it with `wget -O err https://github.com/persona853/mehcraft/raw/main/err` |
 | the game or the desktop stopped | `sh why` shows why. Get it with `wget -O why https://github.com/persona853/mehcraft/raw/main/why` |
 | walking and looking around with the touchpad do not work at the same time | Linux switches the touchpad off while keys are pressed. start.sh turns that off while playing and back on afterwards. It needs `xinput`, which `full` installs |
-| a new version is worse | `VER=v1.0 sh full` goes back to version 1.0, the first one that was both the fastest and the most stable on Meh. Worlds stay. Plain `sh full` gets the newest again |
+| a new version is worse | `VER=1.0 sh full` goes back to version 1.0, the first one that was both the fastest and the most stable on Meh. Worlds stay. Plain `sh full` gets the newest again |
 | wrong picture | start with `OLDDRAW=1 sh mehcraft-game/start.sh`. If it is right then, it is our renderer |
 | new land appears too late while walking | the picture goes first and land building waits (`share` in start.sh). `EQUAL=1 sh mehcraft-game/start.sh` gives everybody the same again |
 | blurry instead of blocky | that is the smoothing, `SMOOTH=0 sh mehcraft-game/start.sh` turns it off |
