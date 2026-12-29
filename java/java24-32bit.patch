@@ -1,0 +1,128 @@
+diff --git a/make/conf/version-numbers.conf b/make/conf/version-numbers.conf
+index 310a9a703..fe310fe5a 100644
+--- a/make/conf/version-numbers.conf
++++ b/make/conf/version-numbers.conf
+@@ -34,7 +34,7 @@ DEFAULT_VERSION_EXTRA1=0
+ DEFAULT_VERSION_EXTRA2=0
+ DEFAULT_VERSION_EXTRA3=0
+ DEFAULT_VERSION_DATE=2025-07-15
+-DEFAULT_VERSION_CLASSFILE_MAJOR=68  # "`$EXPR $DEFAULT_VERSION_FEATURE + 44`"
++DEFAULT_VERSION_CLASSFILE_MAJOR=69
+ DEFAULT_VERSION_CLASSFILE_MINOR=0
+ DEFAULT_VERSION_DOCS_API_SINCE=11
+ DEFAULT_ACCEPTABLE_BOOT_VERSIONS="23 24"
+diff --git a/src/java.base/share/classes/java/io/Reader.java b/src/java.base/share/classes/java/io/Reader.java
+index 1654156be..673e42ffc 100644
+--- a/src/java.base/share/classes/java/io/Reader.java
++++ b/src/java.base/share/classes/java/io/Reader.java
+@@ -542,4 +542,11 @@ public long transferTo(Writer out) throws IOException {
+         return transferred;
+     }
+ 
++
++    /** Reads the rest as one string (from JDK 25). @return the text @throws IOException if reading fails @since 25 */
++    public String readAllAsString() throws IOException {
++        StringBuilder b = new StringBuilder(); char[] c = new char[8192]; int n;
++        while ((n = read(c, 0, c.length)) != -1) b.append(c, 0, n);
++        return b.toString();
++    }
+ }
+diff --git a/src/java.base/share/classes/java/lang/Math.java b/src/java.base/share/classes/java/lang/Math.java
+index 6403524a4..bb699e829 100644
+--- a/src/java.base/share/classes/java/lang/Math.java
++++ b/src/java.base/share/classes/java/lang/Math.java
+@@ -3417,4 +3417,13 @@ static float powerOfTwoF(int n) {
+                                      (FloatConsts.SIGNIFICAND_WIDTH-1))
+                                     & FloatConsts.EXP_BIT_MASK);
+     }
++
++    /** x to the power n, or an exception on overflow (from JDK 25). @param x base @param n exponent @return the result @since 25 */
++    public static int powExact(int x, int n) {
++        if (n < 0) throw new ArithmeticException("negative exponent");
++        if (x == 0 || x == 1) return n == 0 ? 1 : x;
++        if (x == -1) return (n & 1) == 0 ? 1 : -1;
++        int r = 1; for (; n > 0; n--) r = multiplyExact(r, x);
++        return r;
++    }
+ }
+diff --git a/src/java.base/share/classes/java/lang/classfile/constantpool/ClassEntry.java b/src/java.base/share/classes/java/lang/classfile/constantpool/ClassEntry.java
+index 5017838d6..c9fa6e28a 100644
+--- a/src/java.base/share/classes/java/lang/classfile/constantpool/ClassEntry.java
++++ b/src/java.base/share/classes/java/lang/classfile/constantpool/ClassEntry.java
+@@ -108,4 +108,7 @@ default ConstantDesc constantValue() {
+      *      ConstantPoolBuilder::classEntry(ClassDesc)
+      */
+     ClassDesc asSymbol();
++
++    /** Is this that class (from JDK 25)? @param desc the class @return whether it matches @since 25 */
++    default boolean matches(ClassDesc desc) { return asSymbol().equals(desc); }
+ }
+diff --git a/src/java.base/share/classes/java/util/jar/JarFile.java b/src/java.base/share/classes/java/util/jar/JarFile.java
+index 9993d408c..8ef37ad0e 100644
+--- a/src/java.base/share/classes/java/util/jar/JarFile.java
++++ b/src/java.base/share/classes/java/util/jar/JarFile.java
+@@ -169,7 +169,7 @@ public class JarFile extends ZipFile {
+         JUZFA = SharedSecrets.getJavaUtilZipFileAccess();
+         // multi-release jar file versions >= 9
+         BASE_VERSION = Runtime.Version.parse(Integer.toString(8));
+-        BASE_VERSION_FEATURE = BASE_VERSION.feature();
++        BASE_VERSION_FEATURE = BASE_VERSION.feature();   // Meh: see below
+         String jarVersion = System.getProperty("jdk.util.jar.version");
+         int runtimeVersion = Runtime.version().feature();
+         if (jarVersion != null) {
+@@ -178,6 +178,7 @@ public class JarFile extends ZipFile {
+                     ? runtimeVersion
+                     : Math.max(jarVer, BASE_VERSION_FEATURE);
+         }
++        if (jarVersion == null) runtimeVersion = 25;   // Meh: this Java runs Java 25 programs
+         RUNTIME_VERSION = Runtime.Version.parse(Integer.toString(runtimeVersion));
+         String enableMultiRelease = System.
+                 getProperty("jdk.util.jar.enableMultiRelease", "true");
+diff --git a/src/java.base/share/classes/jdk/internal/foreign/Utils.java b/src/java.base/share/classes/jdk/internal/foreign/Utils.java
+index 3d252dcf2..797ebee5a 100644
+--- a/src/java.base/share/classes/jdk/internal/foreign/Utils.java
++++ b/src/java.base/share/classes/jdk/internal/foreign/Utils.java
+@@ -69,12 +69,13 @@ private Utils() {}
+                     MethodType.methodType(boolean.class, byte.class));
+             BOOL_TO_BYTE = lookup.findStatic(Utils.class, "booleanToByte",
+                     MethodType.methodType(byte.class, boolean.class));
+-            ADDRESS_TO_LONG = lookup.findStatic(SharedUtils.class, "unboxSegment",
+-                    MethodType.methodType(long.class, MemorySegment.class));
++            Class<?> raw = Unsafe.getUnsafe().addressSize() == 8 ? long.class : int.class;
++            ADDRESS_TO_LONG = lookup.findStatic(SharedUtils.class, raw == long.class ? "unboxSegment" : "unboxSegment32",
++                    MethodType.methodType(raw, MemorySegment.class));
+             LONG_TO_ADDRESS_TARGET = lookup.findStatic(Utils.class, "longToAddress",
+-                    MethodType.methodType(MemorySegment.class, long.class, AddressLayout.class));
++                    MethodType.methodType(MemorySegment.class, raw, AddressLayout.class));
+             LONG_TO_ADDRESS_NO_TARGET = lookup.findStatic(Utils.class, "longToAddress",
+-                    MethodType.methodType(MemorySegment.class, long.class));
++                    MethodType.methodType(MemorySegment.class, raw));
+         } catch (Throwable ex) {
+             throw new ExceptionInInitializerError(ex);
+         }
+@@ -144,6 +145,11 @@ private static byte booleanToByte(boolean b) {
+         return b ? (byte)1 : (byte)0;
+     }
+ 
++    @ForceInline   // 32 bit, as in JDK 25
++    public static MemorySegment longToAddress(int addr) { return longToAddress(addr, 0, 1); }
++    @ForceInline
++    public static MemorySegment longToAddress(int addr, AddressLayout layout) { return longToAddress(addr, pointeeByteSize(layout), pointeeByteAlign(layout)); }
++
+     @ForceInline
+     public static MemorySegment longToAddress(long addr) {
+         return longToAddress(addr, 0, 1);
+diff --git a/src/java.base/share/classes/jdk/internal/foreign/abi/SharedUtils.java b/src/java.base/share/classes/jdk/internal/foreign/abi/SharedUtils.java
+index 83698398e..200053ec6 100644
+--- a/src/java.base/share/classes/jdk/internal/foreign/abi/SharedUtils.java
++++ b/src/java.base/share/classes/jdk/internal/foreign/abi/SharedUtils.java
+@@ -321,6 +321,9 @@ public static void checkNative(MemorySegment segment) {
+         }
+     }
+ 
++    // 32 bit, as in JDK 25
++    public static int unboxSegment32(MemorySegment segment) { return (int) unboxSegment(segment); }
++
+     public static long unboxSegment(MemorySegment segment) {
+         checkNative(segment);
+         return segment.address();

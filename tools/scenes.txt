@@ -1,0 +1,14 @@
+start|3|weather clear
+place|3|execute at @s run fill ~-3 ~ ~4 ~3 ~3 ~4 stone
+break|3|execute at @s run fill ~-1 ~1 ~4 ~1 ~2 ~4 air
+glass|3|execute at @s run fill ~-1 ~1 ~4 ~1 ~2 ~4 blue_stained_glass
+close|3|execute at @s run fill ~-1 ~ ~1 ~1 ~2 ~1 oak_planks
+far|12|tp @s 600 110 600 40 35
+down|10|tp @s 900 75 200 200 10
+water|8|execute at @s run fill ~-8 ~-3 ~-8 ~8 ~-1 ~8 water;tp @s ~ ~2 ~ 30 40
+under|4|tp @s ~ ~-4 ~ 30 5
+night|5|tp @s ~ ~8 ~;time set midnight
+rain|6|time set noon;weather rain
+nether|20|weather clear;execute in the_nether run tp @s 40 70 40 60 10
+end|20|execute in the_end run tp @s 60 75 0 90 10
+back|14|execute in overworld run tp @s 0 100 0 45 30

@@ -1,0 +1,45 @@
+# How it went
+
+All numbers on Meh unless it says "cloud". Times in UTC.
+
+| When | What | Result |
+|---|---|---|
+| 26 Dec 22:32 | first test: a 32-bit window | works |
+| 26 Dec 23:46 | start script and all libraries built for 32-bit | the game starts, very slowly |
+| 27 Dec 10:01 | menu first, everything else later | start about 9 times faster (cloud) |
+| 27 Dec | menu after an update | 1 min 38 s |
+| 27 Dec 12:17 | ready-made world, models on demand | world opens in about 2 minutes |
+| 27 Dec | first steps in a world | **1.48 FPS**, a slideshow |
+| 27 Dec 14:21 | own Java with a compiler | about 4 times faster (cloud), **5 to 6 FPS** |
+| 27 Dec 15:42 | own renderer for land | **7 FPS** |
+| 27 Dec 17:03 | own renderer for everything | **9.5 to 11.3 FPS**, first monster killed |
+| 29 Dec 11:21 | new land renderer, quick compiler only, two pictures in turn | **19.5 to 21.7 FPS** |
+
+Goals reached: title screen, menu, world, crafting, killing a monster, 10 FPS, 20 FPS.
+
+## Where the time goes
+
+Milliseconds per picture on Meh. 20 FPS means 50 ms in total.
+
+| | 27 Dec | 29 Dec |
+|---|---|---|
+| game step | 4.3 | 3.8 |
+| collecting what to draw | 7.2 | 3.4 |
+| land and sky | 45.5 | 24.0 |
+| menus and text | 11.8 | 3.9 |
+| stretching to the window | 4 to 6 | 3.9 |
+
+The 29 December numbers are from a night scene.
+
+## Open
+
+- **Full speed within one minute.** It takes about two minutes or more now, while the compiler is busy.
+- **1000 FPS on the cloud test machine.** At 375.
+- Smoother walking, own login on Microsoft's page, servers.
+- One crash while closing the game, and one data pack error, both never explained and not seen again.
+
+## Tried and dropped
+
+- Building the slow Java 25 with better compiler settings: the own Java 24 made it pointless.
+- The thorough compiler (C2): faster in the end, but it takes too long to get there on one core.
+- Rewriting the renderer in Rust: the language is not the limit, the processor is.

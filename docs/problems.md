@@ -1,0 +1,15 @@
+# Problems
+
+| You see | Do this |
+|---|---|
+| "certificate is not yet activated", or the year 2001 | Meh lost its date (flat battery). Set today's: `sudo date -s 2026-12-29` |
+| "download failed" | check the wifi, then `sh go` again. It only downloads what is missing |
+| "Saving the classes", nothing moves | normal after an update, a few minutes |
+| the world looks frozen while opening | normal, about two minutes |
+| slow in the first minutes | normal, Java is still compiling |
+| the world did not open | `sh err` shows why. Get it with `wget -O err https://github.com/persona853/mehcraft/raw/main/err` |
+| the game or the desktop stopped | `sh why` shows why. Get it with `wget -O why https://github.com/persona853/mehcraft/raw/main/why` |
+| wrong picture | start with `OLDDRAW=1 sh mehcraft-game/start.sh`. If it is right then, it is our renderer |
+| still broken | `OLDJAVA=1 sh mehcraft-game/start.sh`, or `sh mehcraft-game/start.sh normal` |
+
+Keep the charger in: Meh can switch off suddenly without it.

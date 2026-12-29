@@ -1,0 +1,23 @@
+# Minecraft's own files and anything made from them. NEVER publish these
+/game/
+mehgame.jar
+client*.jar
+*.jsa
+assets/
+# made by the build scripts
+/obj/
+/out/
+/src/
+/jre-*/
+/fast/cls/
+/fast/tool/
+/fast/mehfast.jar
+/land/libmehland.so
+/pkg2/mehcraft-game/natives/
+/pkg2/mehcraft-game/world.tgz
+/pkg2/mehcraft-game/mehfast.jar
+/pkg2/mehcraft-game/mehtool.jar
+/mehjit.jar
+/mehpatch.jar
+__pycache__/
+*.log
