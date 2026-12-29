@@ -554,11 +554,15 @@ static int window(Display *d, Window w, int ww, int wh) {
  * still the same is world and gets mixed with its neighbours (3/4 own, 1/4 next). The others are text or menus and stay sharp.
  * The copy has 4 spare pixels on each side, so that the edges have neighbours too */
 static u32 *wc; static int wcr, have, WS;
-JNIEXPORT void JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k) {
-    int y; if (have || !Cv || !col) return; WS = W + 8;
-    if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return; } wcr = WS * (H + 2); }
+/* again: a menu is open and the game did not draw the world this time. Our copy becomes the background. 0: there is no copy that fits */
+static int wcW, wcH;
+JNIEXPORT jint JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k, jboolean again) {
+    int y; if (!Cv || !col) return 0;
+    if (again) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; return 1; }
+    if (have) return 1; WS = W + 8; wcW = 0;
+    if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return 0; } wcr = WS * (H + 2); }
     for (y = 0; y < H; y++) { u32 *o = wc + (y + 1) * WS + 4; memcpy(o, col + y * W, W * 4); o[-1] = o[0]; o[W] = o[W - 1]; }
-    memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1;
+    memcpy(wc, wc + WS, WS * 4); memcpy(wc + (H + 1) * WS, wc + H * WS, WS * 4); have = 1; wcW = W; wcH = H; return 1;
 }
 static __attribute__((noinline)) void smooth(const u32 *pic, char *to, int bpl, int w, int h) {
     const __m128i gm = _mm_set1_epi32(0x0000ff00), bm = _mm_set1_epi32(0xff); int x, y, k;

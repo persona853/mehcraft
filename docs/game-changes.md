@@ -1,8 +1,8 @@
 # Changes to the game
 
-`fast/src/MehPatch.java` reads your own `client.jar` and writes 38 changed classes to a small extra jar, `mehgame.jar`. The original stays as it is. `sh mehcraft-game/start.sh normal` starts without any of this.
+`fast/src/MehPatch.java` reads your own `client.jar` and writes 39 changed classes to a small extra jar, `mehgame.jar`. The original stays as it is. `sh mehcraft-game/start.sh normal` starts without any of this.
 
-If a change doesn't fit exactly (a different Minecraft version, for example), the tool stops. It expects 47 kinds of changes in 102 places.
+If a change doesn't fit exactly (a different Minecraft version, for example), the tool stops. It expects 49 kinds of changes in 104 places.
 
 **Starting**
 
@@ -23,6 +23,7 @@ If a change doesn't fit exactly (a different Minecraft version, for example), th
 - World and picture share one core: after each world step the picture gets twice as long. So the world can run slower than normal instead of the picture freezing.
 - Mobs more than 16 blocks away stand still. No ambient particles.
 - All drawing calls go to our renderer first, see [renderer.md](renderer.md).
+- With a menu open, the world behind it is drawn twice a second, see [renderer.md](renderer.md).
 - A stopwatch prints the frame rate, and about once a minute where the time goes.
 
 **About Java's class-file tools:** two method changes chained with `andThen` melt into one that only fits methods *both* want. `start()` between them keeps them apart.

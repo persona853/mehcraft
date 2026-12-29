@@ -94,6 +94,9 @@ public class MehPatch {
             public void atStart(CodeBuilder b) { hit("copyRect"); b.aload(0).aload(1); for (int i = 2; i < 10; i++) b.iload(i);
                 b.invokestatic(FAST, "copyRect", MethodTypeDesc.of(Z, NI, NI, I, I, I, I, I, I, Z, Z)).ifThen(CodeBuilder::return_); }
             public void accept(CodeBuilder b, CodeElement e) { b.with(e); } }));
+        // A menu is open: leave the world behind it as it was
+        t.put("net/minecraft/client/renderer/extract/LevelExtractor", first("extract", b -> b.invokestatic(FAST, "frozen", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
+        t.put("net/minecraft/client/renderer/GameRenderer", first("renderLevel", b -> b.invokestatic(FAST, "frozen", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
         time(t, "net/minecraft/client/Minecraft", "tick", "()V", 0);
         time(t, "net/minecraft/client/renderer/GameRenderer", "extract", null, 1);
         time(t, "net/minecraft/client/renderer/LevelRenderer", "render", null, 2);
@@ -138,7 +141,7 @@ public class MehPatch {
                 o.putNextEntry(new ZipEntry(e.getKey() + ".class")); o.write(n); o.closeEntry();
             }
         }
-        if (done.size() != 47 || done.values().stream().mapToInt(x -> x).sum() != 102) throw new IOException("some changes did not fit: " + done);
+        if (done.size() != 49 || done.values().stream().mapToInt(x -> x).sum() != 104) throw new IOException("some changes did not fit: " + done);
         Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("    changed " + t.size() + " classes: " + done);
     }

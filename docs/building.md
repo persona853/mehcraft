@@ -20,7 +20,7 @@ The test scripts also want `mehjit.jar` and `mehpatch.jar` in the repo folder (c
 
 Checked on 29 December 2026 with a fresh copy in another folder: steps 1, 4, 5 and 7 give exactly the published programs, and the test scripts run from there. For steps 2 and 3 the finished files were used: they take long, and nobody has run them all in a row on a clean PC yet.
 
-After changing `MehPatch.java`, update the two numbers in its safety check (47 and 102).
+After changing `MehPatch.java`, update the two numbers in its safety check (49 and 104).
 
 **Library versions:** LWJGL 3.4.3, SDL 3.4.14, OpenAL Soft 1.25.2, FreeType 2.15.0, jemalloc 5.3.1, libffi 3.8.0, shaderc 2026.3, SPIRV-Cross 1.4.363.0.
 

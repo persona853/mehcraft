@@ -25,7 +25,9 @@ The game still thinks it talks to OpenGL. Every drawing call is offered to our c
 
 **Smooth stretching.** Just before the hotbar and menus are drawn, a copy of the world alone is kept. When the picture is made twice as big, pixels that are still the same as in the copy are world and get mixed with their neighbours. The rest is text and stays sharp. `SMOOTH=0` turns it off.
 
-**The number in the corner** is the frame rate: green from 20, yellow from 10, red below. `FPS=0` hides it.
+**The number in the corner** is the frame rate: green from 20, yellow from 10, red below. `FPS=0` hides it. It counts every picture that goes to the screen, none are made up in between. With a menu open it counts the pictures of the menu, see the next part.
+
+**Menus.** With an inventory, a chest or another menu open, the world behind it is only drawn twice a second. In between, the kept copy is the background and only the menu is new. The game itself goes on at normal speed, only the picture behind the menu waits. Not in the chat. `LIVE=1` turns this off.
 
 The land part went from 15.7 million instructions per picture to 5.6 million on 29 December, with 134 of 57,600 pixels slightly different.
 

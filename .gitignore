@@ -1,6 +1,6 @@
 # Minecraft's own files and anything made from them. NEVER publish these
 /game/
-mehgame.jar
+mehgame.jar*
 client*.jar
 *.jsa
 assets/
