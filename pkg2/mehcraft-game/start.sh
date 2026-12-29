@@ -57,6 +57,7 @@ OPTS="-Xmx320m -Xss1M -XX:+UseSerialGC -XX:+UnlockDiagnosticVMOptions -XX:-Bytec
 # and no big clean-ups in the middle of the game. They would stop everything for seconds on Meh.
 [ $KIND = jit ] && OPTS="$OPTS -Xms64m -Xmn20m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:MetaspaceSize=64m -XX:SweeperThreshold=100"
 export MALLOC_ARENA_MAX=1
+[ $KIND = jit ] && LOGGC="-Xlog:gc:file=$G/run/gc.log::filecount=0"
 if [ -z "$FULL" ] && [ ! -s "$A" ] && [ -f "$HERE/$LIST" ]; then
   echo "[3] Saving the classes (once, a few minutes, nothing moves meanwhile)"; T=$(date +%s)
   gzip -dc "$HERE/$LIST" > classes.txt
@@ -66,8 +67,8 @@ fi
 if [ -s "$A" ]; then CDS="-XX:SharedArchiveFile=$A"; echo "[4] Starting, with the saved classes"
 else CDS="-XX:ArchiveClassesAtExit=$A.new"; rm -f "$A.new"; echo "[4] Starting slowly. Close it with Quit Game and wait for DONE: Meh saves the classes for next time."; fi
 export LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
-: > run/out.log; rm -f run/crash-reports/*; T=$(date +%s); [ "$1" = normal ] && shift; [ $WHO = demo ] && set -- --username Meh --uuid 00000000000000000000000000000000 --accessToken 0 --demo
-(cd run && exec "$RUN" $OPTS $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} ${LIVE:+-Dmeh.live=true} -Dmeh.smooth=$([ "$SMOOTH" = 0 ] && echo false || echo true) -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
+: > run/out.log; rm -f run/gc.log; rm -f run/crash-reports/*; T=$(date +%s); [ "$1" = normal ] && shift; [ $WHO = demo ] && set -- --username Meh --uuid 00000000000000000000000000000000 --accessToken 0 --demo
+(cd run && exec "$RUN" $OPTS $LOGGC $CDS --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -Dorg.lwjgl.util.NoChecks=true -Dmeh.pixels=${PIXELS:-2} ${OLDDRAW:+-Dmeh.gl=true} ${LIVE:+-Dmeh.live=true} -Dmeh.smooth=$([ "$SMOOTH" = 0 ] && echo false || echo true) -Dorg.lwjgl.librarypath="$HERE/natives" -Djna.tmpdir="$G/run/tmp" -Dio.netty.native.workdir="$G/run/tmp" -cp "$EXTRA$HERE/mehpatch.jar:$CP" net.minecraft.client.main.Main --version 26.4.1 --gameDir "$G/run" --assetsDir "$G/assets" --assetIndex 36 --versionType release "$@" --width "${W:-640}" --height "${H:-360}" >> out.log 2>&1) &
 P=$!
 # The logo is drawn without a graphics chip and used to steal half the processor from the loading.
 # The loading thread is born from the logo thread, so this has to wait until it exists.
@@ -79,6 +80,16 @@ say() { S=$(( $(date +%s) - T )); echo "    $((S/60)) min $((S%60)) s: $1"; }
 step() { while ! grep -q "$1" run/out.log; do kill -0 $P 2>/dev/null || return 1; sleep 1; done; say "$2"; }
 echo "    Started. Don't touch the charger!"
 step "Setting user" "game code loaded" && step "Created window" "WINDOW OPEN" && { if [ "$FULL" ]; then step "gui.png-atlas" "textures ready, title screen is next"; else step "TITLE SCREEN" "TITLE SCREEN!"; fi; }
+# Slow? Say what took the time: who used the processor, how long Java cleaned its memory, and whether the disk had to help out.
+slow() {
+  GN=$(wc -l < run/gc.log 2>/dev/null || echo 0); SW=$(awk '/^pswpin|^pswpout|^pgmajfault/{n+=$2} END{print n}' /proc/vmstat)
+  f=${1#fps }; f=${f%%.*}
+  if [ "$f" -lt 13 ] 2>/dev/null; then
+    GC=$(tail -n +$((${GL:-0} + 1)) run/gc.log 2>/dev/null | sed -n 's/.*Pause.* \([0-9]*\)\.[0-9]*ms$/\1/p' | awk '{n+=$1; if ($1 > m) m = $1} END{print n+0 " ms, longest " m+0 " ms"}')
+    echo "      SLOW: $(grep "mehfast\] cpu" run/out.log | tail -1 | sed "s/.*cpu: //")"
+    echo "      memory cleaning $GC | from disk $((SW - ${SL:-$SW})) times | $(awk '/MHz/{print int($4) " MHz"; exit}' /proc/cpuinfo)"
+  fi; GL=$GN; SL=$SW
+}
 # A world: its own clock, and once inside everybody gets the same share of the processor.
 ( Q=; while kill -0 $P 2>/dev/null; do sleep 1
     # a server: there is no world to open here, the frame rate just starts
@@ -88,7 +99,7 @@ step "Setting user" "game code loaded" && step "Created window" "WINDOW OPEN" &&
       grep -q "WORLD RULES READY" run/out.log && { Q=2; say "world rules loaded"; }
     elif [ $Q = 2 ]; then grep -q "Starting integrated" run/out.log && { Q=3; say "blocks and models loaded"; }
     elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; for t in /proc/$P/task/*; do renice -n 19 -p "${t##*/}"; done >/dev/null 2>&1; }
-    else sleep 9; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && echo "    $F"; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
+    else sleep 9; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
   done ) &
 wait $P; C=$?; say "game closed, code $C"
 if [ -s "$A.new" ] && { [ $C -lt 128 ] || [ $C -eq 255 ]; }; then mv "$A.new" "$A" && sync && echo "    Classes saved: the next start is faster."; fi
