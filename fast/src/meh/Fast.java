@@ -76,7 +76,10 @@ public final class Fast {
     }
 
     /** The loading screen is over. */
-    public static void ready() { System.out.println("[mehfast] TITLE SCREEN"); }
+    public static void ready() {
+        // The game asks for the time dozens of times per picture, through SDL and a slow bridge to C. Java's own clock is the same one
+        if (!FULL) try { long d = net.minecraft.util.Util.getNanos() - System.nanoTime(); var f = net.minecraft.util.Util.class.getDeclaredField("timeSource"); f.setAccessible(true); net.minecraft.util.TimeSource.NanoTimeSource n = () -> System.nanoTime() + d; f.set(null, n); } catch (Throwable x) { System.out.println("[mehfast] slow clock stays: " + x); }
+        System.out.println("[mehfast] TITLE SCREEN"); }
 
     /** Only the menu's own texture sheet is filled at first. */
     public static boolean skipAtlas(Object id) { return menu && !String.valueOf(id).endsWith(":gui"); }
@@ -141,15 +144,19 @@ public final class Fast {
     }
 
     // ---- counting: how smooth is it?
+    private static long lastFrame, worst; private static String worstWhat = ""; private static final long[] BEFORE = new long[16];
+    private static int second, slowest = 9999; private static long secondAt;
     private static int frames, ticks; private static long since;
     private static long tickStart, tickEnd;
-    /** The world and the picture share one small processor. After each world step the picture gets twice as long. */
+    /** The world and the picture share one small processor. Short world steps run right on time, so the world keeps its normal speed.
+     *  After a long one the picture gets one and a half times as long as the step took, otherwise the picture would freeze. */
     public static void tick() {
         ticks++; long now = System.nanoTime();
-        if (!FULL && tickEnd > tickStart) { long rest = Math.min(400_000_000L, (tickEnd - tickStart) * 2 - (now - tickEnd)); if (rest > 1_000_000) try { Thread.sleep(rest / 1_000_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+        if (!FULL && tickEnd > tickStart) { long d = tickEnd - tickStart, rest = d < 35_000_000L ? 0 : Math.min(300_000_000L, d * 3 / 2 - (now - tickEnd)); if (rest > 1_000_000) try { Thread.sleep(rest / 1_000_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
         tickStart = System.nanoTime();
     }
-    public static void tickDone() { tickEnd = System.nanoTime(); }
+    public static void tickDone() { tickEnd = System.nanoTime(); long d = tickEnd - tickStart; stepSum += d; if (d > stepMax) stepMax = d; }
+    private static volatile long stepSum, stepMax;
     /** Animals and monsters far from everybody stand still. */
     public static boolean far(net.minecraft.world.entity.Entity e) {
         if (FULL || !(e instanceof net.minecraft.world.entity.Mob)) return false;
@@ -163,14 +170,28 @@ public final class Fast {
     private static void menuOpen(long t) {
         Minecraft mc = Minecraft.getInstance(); net.minecraft.client.gui.screens.Screen s = mc.gui.screen();
         frozen = FREEZE && SMOOTH && copied && scale == 2 && mc.level != null && s != null && !(s instanceof net.minecraft.client.gui.screens.ChatScreen) && t - worldAt < 500_000_000L;
-        if (!frozen) worldAt = t;
+        still = false; net.minecraft.client.player.LocalPlayer me = mc.player; int age = me == null ? 9 : me.tickCount - drawnTick; boolean sameTick = age >= 0 && age < (alone ? 2 : 1) && t - worldAt < 150_000_000L;   // alone: a new look every second world step is enough
         // no menu: the hotbar, hearts and the rest are drawn new ten times a second and kept as a layer in between
         boolean could = FREEZE && SMOOTH && copied && scale == 2 && mc.level != null && s == null && mc.gui.overlay() == null;
-        hudOld = could && hudKept && t - hudAt < 100_000_000L; hudNew = could && !hudOld; if (hudNew) hudAt = t; if (!could) hudKept = false;
+        hudOld = could && hudKept && (t - hudAt < (alone ? 200_000_000L : 100_000_000L) || sameTick); hudNew = could && !hudOld; if (hudNew) hudAt = t; if (!could) hudKept = false;
         // the hand: the same, but only while nothing about it changes. Any turn, swing or other item means drawing it every time again
         net.minecraft.client.player.LocalPlayer p = mc.player; boolean calm = could && p != null && !p.isSwinging() && !p.isUsingItem() && p.hurtTime == 0 && !p.isOnFire() && !p.isUnderWater();
         if (calm) { float x = p.getXRot(), y = p.getYRot(); Object a = p.getMainHandItem(), b = p.getOffhandItem(), c = mc.options.getCameraType(); if (x != rx || y != ry || a != ia || b != ib || c != view) { rx = x; ry = y; ia = a; ib = b; view = c; calm = false; } }
-        if (!calm) busyAt = t; calm = t - busyAt > 600_000_000L; handOld = calm && hudOld && handKept; handNew = calm && !handOld; if (!calm) handKept = false;
+        if (!calm) busyAt = t; calm = t - busyAt > 600_000_000L; handOld = calm && handKept; handNew = calm && !handOld; if (!calm) handKept = false;
+        // Nothing moves at all: not you, nobody near you, no rain. The world itself only changes 20 times a second, with its ticks.
+        // Until the next one every picture would be exactly the last one again, so the last one is used
+        if (p != null) { if (p.tickCount != seenTick) { seenTick = p.tickCount; alone = calm && alone(mc, p); }
+            still = calm && alone && handOld && hudOld && sameTick && p.getX() == px && p.getY() == py && p.getZ() == pz && !frozen; }
+        if (still) { frozen = true; reused++; }
+        if (!frozen) { worldAt = t; if (p != null) { drawnTick = p.tickCount; px = p.getX(); py = p.getY(); pz = p.getZ(); } }
+    }
+    private static final boolean REUSE = !Boolean.getBoolean("meh.redraw"); private static boolean still, alone; private static int seenTick = -1, drawnTick = -1, reused; private static double px, py, pz;
+    private static boolean alone(Minecraft mc, net.minecraft.client.player.LocalPlayer p) {
+        if (!REUSE || !mc.options.getCameraType().isFirstPerson() || p.isPassenger() || p.getX() != p.xo || p.getY() != p.yo || p.getZ() != p.zo || p.isShiftKeyDown() || mc.level.getRainLevel(1) > 0) return false;
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {   // animals and monsters further away than 16 blocks stand still anyway, see far()
+            if (e == p || e instanceof net.minecraft.world.entity.decoration.HangingEntity || e.distanceToSqr(p) > (e instanceof net.minecraft.world.entity.Mob ? 17 * 17 : 64 * 64)) continue;
+            if (e instanceof net.minecraft.world.entity.LivingEntity || e instanceof net.minecraft.world.entity.item.ItemEntity || e.getX() != e.xo || e.getY() != e.yo || e.getZ() != e.zo) return false; }
+        return true;
     }
     private static boolean handOld, handNew, handKept; private static long busyAt; private static float rx, ry; private static Object ia, ib, view;
     public static boolean handOld() { return handOld; }
@@ -180,12 +201,15 @@ public final class Fast {
     /** True: leave the world out this time. */
     public static boolean frozen() { return frozen; }
     public static void frame() {
-        painter = Thread.currentThread(); pixels(); frames++; long t = System.nanoTime(); menuOpen(t); if (since == 0) since = t;
+        painter = Thread.currentThread(); pixels(); frames++; long t = System.nanoTime(); if (lastFrame != 0 && t - lastFrame > worst) { worst = t - lastFrame; long most = -1; int k = 0; for (int i = 0; i < PART.length; i++) { long x = SPENT[i] - BEFORE[i]; if (x > most) { most = x; k = i; } } worstWhat = PART[k] + " " + most / 1_000_000 + " ms"; }
+        System.arraycopy(SPENT, 0, BEFORE, 0, PART.length); lastFrame = t; menuOpen(t); if (since == 0) since = t;
+        if (t - secondAt >= 1_000_000_000L) { if (secondAt != 0) slowest = Math.min(slowest, (int) Math.round(second * 1e9 / (t - secondAt))); secondAt = t; second = 0; } second++;
         if (t - since < 10_000_000_000L) return;
         double s = (t - since) / 1e9; Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null) System.out.println(String.format(Locale.ROOT, "[mehfast] fps %.2f, world speed %.0f%%", frames / s, ticks / s * 5));
+        if (mc.level != null) System.out.println(String.format(Locale.ROOT, "[mehfast] fps %.2f, world speed %.0f%%", frames / s, ticks / s * 5) + (reused > 0 ? ", " + 100 * reused / frames + "% unchanged" : "") + ", slowest second " + slowest);
+        System.out.println(String.format(Locale.ROOT, "[mehfast] world step %.0f ms, longest %.0f ms | slowest picture %.0f ms: %s", stepSum / 1e6 / Math.max(1, ticks), stepMax / 1e6, worst / 1e6, worstWhat)); stepSum = stepMax = worst = 0;
         String w = who(), q = parts(frames); if (mc.level != null) System.out.println("[mehfast] cpu: " + w + "\n[mehfast] ms per picture: " + q);
-        frames = ticks = 0; since = t;
+        frames = ticks = reused = 0; slowest = 9999; since = t;
     }
 
     // ---- the picture: in a world it is drawn small and then stretched over the window
@@ -217,7 +241,7 @@ public final class Fast {
         long t = System.nanoTime(); SPENT[depth == 0 ? PART.length - 1 : OPEN[depth - 1]] += t - mark; mark = t;
     }
     private static final boolean SMOOTH = Boolean.getBoolean("meh.smooth");
-    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; if (k == 4 && SMOOTH && own && DRAW && scale == 2) { int w = world(frozen ? 1 : (hudOld ? 2 : hudNew ? 3 : 0) + (handOld ? 4 : handNew ? 8 : 0)); copied = w != 0; if (handNew) handKept = (w & 2) != 0; }
+    public static void in(int k) { if (Thread.currentThread() != painter || depth >= 32) return; lap(k > 1); OPEN[depth++] = k; if (k == 4 && SMOOTH && own && DRAW && scale == 2) { int w = world(still ? 17 : frozen ? 1 : (hudOld ? 2 : hudNew ? 3 : 0) + (handOld ? 4 : handNew ? 8 : 0)); copied = w != 0; if (handNew) handKept = (w & 2) != 0; }
         if (k == 3 && handNew) hand(); }
     public static void out(int k) { if (Thread.currentThread() != painter || depth == 0 || OPEN[depth - 1] != k) return; lap(k > 1); depth--; }
     private static Map<String, Long> cpu = new HashMap<>(); private static long total;
@@ -256,7 +280,7 @@ public final class Fast {
     public static void landChanged(int buffer, long at, long size) { if (own && DRAW) wrote(buffer, (int) at, (int) size); }
     private static final Map<Object, Long> WATER = new WeakHashMap<>(); private static long lightAt;
     public static boolean sameWater(Object atlas) { if (FULL) return false; long t = System.nanoTime(); Long l = WATER.get(atlas); if (l != null && t - l < 1_500_000_000L) return true; WATER.put(atlas, t); return false; }
-    private static final boolean ALLLIGHT = Boolean.getBoolean("meh.alllight"); public static boolean sameLight() { if (FULL || ALLLIGHT) return false; long t = System.nanoTime(); if (lightAt != 0 && t - lightAt < 250_000_000L) return true; lightAt = t; return false; }
+    private static final boolean ALLLIGHT = Boolean.getBoolean("meh.alllight"); public static boolean sameLight(boolean needed) { if (FULL || ALLLIGHT) return false; if (!needed) return true;   /* nothing to do: must not use up the turn */ long t = System.nanoTime(); if (lightAt != 0 && t - lightAt < 250_000_000L) return true; lightAt = t; return false; }
     public static void handOver() { if (own && DRAW) sync(); }
     public static void changed(int id) { if (own) touched(id); }
     public static void glClear(int mask) { if (!own || !DRAW || clear(mask) == 0) org.lwjgl.opengl.GL11C.glClear(mask); }

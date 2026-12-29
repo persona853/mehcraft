@@ -29,6 +29,9 @@ All numbers on Meh unless it says "cloud". Times in UTC.
 | 29 Dec 20:54 | Windows version on a real PC without a graphics card | **2502 FPS** standing still, best 10 seconds 2143 |
 | 29 Dec 21:32 | layers, water and "the picture goes first" together on Meh | "the fastest and stablest build". No numbers written down yet |
 | 29 Dec 21:41 | Mehva try-out 1, compile sooner | faster in the cloud, **worse on Meh**. Not used |
+| 29 Dec 21:45 | version 1.0 saved | `VER=1.0 sh full` goes back to it |
+| 29 Dec 23:00 | unchanged pictures are shown again, world steps on time, small windows allowed (`SIXTY=1`, `SIXTY=2`) | cloud at the speed of Meh, standing in a flat peaceful place: 50 to 121 FPS, small window 92 to 167, world speed 99 to 101%, about 90% of the pictures unchanged. Walking there: about 20 to 50. Not measured on Meh yet |
+| 29 Dec | two bugs of version 1.0 | land stayed bright at night, and blocks in the creative inventory were blank. Both fixed |
 
 Goals reached: title screen, menu, world, crafting, killing a monster, own account, 10 FPS, 20 FPS (not everywhere yet).
 
@@ -62,3 +65,4 @@ The 29 December numbers are from a night scene.
 - The thorough compiler (C2): faster in the end, but it takes too long to get there on one core.
 - Rewriting the renderer in Rust: the language is not the limit, the processor is.
 - Compiling code after 40 runs instead of 200 (`MEHVA=1`): warmer sooner in the cloud, worse on Meh.
+- A limit of 60 to get a steady 60: gives about 42. Each world step needs one slow picture, and with a limit the quick ones cannot make up for it.

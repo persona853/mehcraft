@@ -46,6 +46,12 @@ if [ -z "$FULL" ] && [ ! -f run/looks-3 ] && [ -f run/options.txt ]; then   # on
 fi
 if [ -z "$FULL" ] && [ ! -f run/looks-4 ] && [ -f run/options.txt ]; then sed -i "s/^maxFps:30$/maxFps:40/" run/options.txt; touch run/looks-4; fi
 if [ -z "$FULL" ] && [ -f run/looks-5 ] && [ -f run/options.txt ]; then sed -i "s/^maxFps:60$/maxFps:40/" run/options.txt; rm -f run/looks-5; fi   # 60 was a short try
+# SIXTY=1: no limit instead of 40 pictures per second. SIXTY=2: the same in a small window. For this start only.
+# A limit of 60 gives about 45: each world step needs one slow picture, and the quick ones must be allowed to make up for it
+if [ -f run/options.txt ]; then
+  if [ "$SIXTY" ]; then sed -i "s/^maxFps:.*/maxFps:260/" run/options.txt; touch run/sixty; [ "$SIXTY" = 2 ] && { W=480; H=272; }; echo "    No FPS limit"
+  elif [ -f run/sixty ]; then sed -i "s/^maxFps:260$/maxFps:40/" run/options.txt; rm -f run/sixty; fi
+fi
 WD=$G/run/saves/Demo_World
 if [ -z "$FULL" ] && [ -f "$HERE/world.tgz" ] && [ ! -f "$WD/ready-made" ]; then
   mkdir -p "$G/run/saves"
@@ -105,7 +111,7 @@ slow() {
     echo "      memory cleaning $GC | from disk $((SW - ${SL:-$SW})) times | $(awk '/MHz/{print int($4) " MHz"; exit}' /proc/cpuinfo)"
   fi; GL=$GN; SL=$SW
 }
-# Inside a world the picture goes first, then the world itself, and inventing new land gets what is left.
+# Inside a world the picture and the world itself go first, and inventing new land gets what is left.
 # Without this, new land takes half the processor and the frame rate halves while walking. A normal user can only move
 # threads back, never forward: that is why the picture waits at 10 and not at 19 while loading.
 # The first 40 seconds everybody gets the same, so the land around you is there quickly.
@@ -114,7 +120,7 @@ share() {
   ROUND=$(( ${ROUND:-0} + 1 )); [ $ROUND = 5 ] && SEEN=; A1=; A2=; A3=
   for t in /proc/$P/task/*; do i=${t##*/}; case "$SEEN" in *" $i "*) continue;; esac
     n=; read -r n < "$t/comm" || continue; SEEN="$SEEN $i "
-    case "$n" in "Render thread") A1="$A1 $i";; Worker-Main*|IO-Worker*) A3="$A3 $i";; *) A2="$A2 $i";; esac
+    case "$n" in "Render thread"|"Server thread") A1="$A1 $i";; Worker-Main*|IO-Worker*) A3="$A3 $i";; *) A2="$A2 $i";; esac
   done 2>/dev/null
   if [ $ROUND -lt 5 ] || [ "$EQUAL" ]; then A1="$A1$A2$A3"; A2=; A3=; fi
   [ "$A1" ] && renice -n 10 -p $A1; [ "$A2" ] && renice -n 12 -p $A2; [ "$A3" ] && renice -n 19 -p $A3
@@ -134,7 +140,7 @@ score() {
       grep -q "WORLD RULES READY" run/out.log && { Q=2; say "world rules loaded"; }
     elif [ $Q = 2 ]; then grep -q "Starting integrated" run/out.log && { Q=3; say "blocks and models loaded"; }
     elif [ $Q = 3 ]; then grep -q "joined the game" run/out.log && { Q=4; say "YOU ARE IN THE WORLD!"; LOAD=$S; share; }
-    else sleep 9; share; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; score "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\)" run/out.log | tail -2 | sed "s/.*mehfast\] /      /"; fi
+    else sleep 9; share; F=$(grep "mehfast\] fps" run/out.log | tail -1 | sed "s/.*mehfast\] //"); [ -n "$F" ] && [ "$F" != "$L" ] && { echo "    $F"; slow "$F"; score "$F"; }; L=$F; N=$(( ${N:-0} + 1 )); [ $((N % 6)) = 0 ] && grep "mehfast\] \(cpu\|ms\|world step\)" run/out.log | tail -3 | sed "s/.*mehfast\] /      /"; fi
   done ) &
 wait $P; C=$?; say "game closed, code $C"
 if [ -s "$A.new" ] && { [ $C -lt 128 ] || [ $C -eq 255 ]; }; then mv "$A.new" "$A" && sync && echo "    Classes saved: the next start is faster."; fi

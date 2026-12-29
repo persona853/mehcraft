@@ -110,7 +110,7 @@ static const char *why = "?"; static void forget(void) { TIMER(8) seq = -1;
 #endif
   flushAll(); Cv = Z[0].v = Z[1].v = 0; }
 static void att(int fb, int *c, int *d) { *c = *d = 0; if (!fb) return; p_glGetNamedFramebufferAttachmentParameteriv(fb, GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, c); p_glGetNamedFramebufferAttachmentParameteriv(fb, GL_DEPTH_ATTACHMENT, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, d); }
-static int isMain(int c, int d) { static int lc, ld, lw, lh, ok, fmt; if (c != lc || d != ld || TX(c, GL_TEXTURE_WIDTH) != lw || TX(c, GL_TEXTURE_HEIGHT) != lh) { lc = c; ld = d; lw = TX(c, GL_TEXTURE_WIDTH); lh = TX(c, GL_TEXTURE_HEIGHT); fmt = TX(c, GL_TEXTURE_INTERNAL_FORMAT); ok = fmt == GL_RGBA8 && !(lw & 3) && lw >= 256 && lw <= 1280 && lh >= 128 && lh <= 800 && (!d || (TX(d, GL_TEXTURE_WIDTH) == lw && TX(d, GL_TEXTURE_HEIGHT) == lh)); } return ok; }
+static int isMain(int c, int d) { static int lc, ld, lw, lh, ok, fmt; if (c != lc || d != ld || TX(c, GL_TEXTURE_WIDTH) != lw || TX(c, GL_TEXTURE_HEIGHT) != lh) { lc = c; ld = d; lw = TX(c, GL_TEXTURE_WIDTH); lh = TX(c, GL_TEXTURE_HEIGHT); fmt = TX(c, GL_TEXTURE_INTERNAL_FORMAT); ok = fmt == GL_RGBA8 && !(lw & 3) && lw >= 128 && lw <= 1280 && lh >= 64 && lh <= 800 && (!d || (TX(d, GL_TEXTURE_WIDTH) == lw && TX(d, GL_TEXTURE_HEIGHT) == lh)); } return ok; }
 static int mainTex;                                                                                     /* the picture that has land in it: only that one is ours */
 /* get ready to paint into this picture and depth. If OpenGL painted last, its version is read back first */
 static int begin(int c, int d) { TIMER(5) 
@@ -651,14 +651,14 @@ static void layerPut(const Layer *l) { int m, i; const u32 *c = l->c; for (m = 0
 /* the hand comes next and will be kept: remember the picture without it */
 JNIEXPORT void JNICALL Java_meh_Fast_hand(JNIEnv *e, jclass k) { hbOk = 0; if (!Cv || !col) return; if (W * H > hbn) { free(hb); hb = 0; hbn = posix_memalign((void**) &hb, 16, W * H * 4) ? 0 : W * H; if (!hbn) return; } memcpy(hb, col, W * H * 4); hbOk = W; }
 /* how: 0 the world as it is, 1 see below, 2 put the kept hotbar layer on top, 3 the layer is drawn new now, keep it.
- * +4 put the kept hand first, +8 the hand was drawn new, keep it. Returns 1, +2 if there is a hand to keep.
+ * +16 (with 1) and put the kept hotbar layer on top: nothing has changed at all. +4 put the kept hand first, +8 the hand was drawn new, keep it. Returns 1, +2 if there is a hand to keep.
  * 1 = a menu is open and the game did not draw the world this time. Our copy becomes the background. 0: there is no copy that fits */
 static int wcW, wcH;
 JNIEXPORT jint JNICALL Java_meh_Fast_world(JNIEnv *e, jclass k, jint how) {
-    int y, h = how >> 2, got = 1; how &= 3; hudKeep = 0; if (!Cv || !col) return 0;
+    int y, h = (how >> 2) & 3, top = how & 16, got = 1; how &= 3; hudKeep = 0; if (!Cv || !col) return 0;
     if (h & 1 && hand.w == W && hand.h == H) { layerPut(&hand); Cd = 1; }
     if (h & 2) { hand.w = 0; if (hbOk == W) layerTake(&hand, hb, W, W * H / 3); hbOk = 0; if (hand.w) got = 3; }
-    if (how == 1) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; return 1; }
+    if (how == 1) { if (!wc || wcW != W || wcH != H || Ct != mainTex) return 0; for (y = 0; y < H; y++) memcpy(col + y * W, wc + (y + 1) * WS + 4, W * 4); Cd = 1; have = 1; if (top && hud.w == W && hud.h == H) layerPut(&hud); return 1; }
     if (have) return got; hudKeep = how == 3; WS = W + 8; wcW = 0;
     if (WS * (H + 2) > wcr) { free(wc); wcr = 0; if (posix_memalign((void**) &wc, 16, WS * (H + 2) * 4)) { wc = 0; return 0; } wcr = WS * (H + 2); }
     for (y = 0; y < H; y++) { u32 *o = wc + (y + 1) * WS + 4; memcpy(o, col + y * W, W * 4); o[-1] = o[0]; o[W] = o[W - 1]; }

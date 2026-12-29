@@ -40,6 +40,13 @@ public class MehPatch {
         });
     }
 
+    /** The game's own last step of drawing the hand: no fog for everything after it. Without this the pictures of blocks in menus are painted in fog. */
+    static CodeBuilder noFog(CodeBuilder b) {
+        ClassDesc fr = mc("client.renderer.fog.FogRenderer"), mode = ClassDesc.of("net.minecraft.client.renderer.fog.FogRenderer$FogMode"), slice = ClassDesc.of("com.mojang.renderpearl.api.buffers.GpuBufferSlice");
+        return b.aload(0).getfield(mc("client.renderer.GameRenderer"), "fogRenderer", fr).getstatic(mode, "NONE", mode).invokevirtual(fr, "getBuffer", MethodTypeDesc.of(slice, mode))
+            .invokestatic(ClassDesc.of("com.mojang.blaze3d.systems.RenderSystem"), "setShaderFog", MethodTypeDesc.of(ConstantDescs.CD_void, slice));
+    }
+
     public static void main(String[] a) throws Exception {
         Map<String, ClassTransform> t = new LinkedHashMap<>();
         String BL = "net/minecraft/world/level/block/";
@@ -100,7 +107,7 @@ public class MehPatch {
         t.put("net/minecraft/client/gui/Gui", first("extractRenderState", b -> b.invokestatic(FAST, "hudOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
         t.put("net/minecraft/client/gui/render/GuiRenderer", first("render", b -> b.invokestatic(FAST, "hudOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
         t.put("net/minecraft/client/renderer/GameRenderer", first("renderLevel", b -> b.invokestatic(FAST, "frozen", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_)));
-        t.merge("net/minecraft/client/renderer/GameRenderer", start().andThen(first("render3dHud", b -> b.invokestatic(FAST, "handOld", MethodTypeDesc.of(Z)).ifThen(CodeBuilder::return_))), (x, y) -> x.andThen(y));
+        t.merge("net/minecraft/client/renderer/GameRenderer", start().andThen(first("render3dHud", b -> b.invokestatic(FAST, "handOld", MethodTypeDesc.of(Z)).ifThen(x -> noFog(x).return_()))), (x, y) -> x.andThen(y));
         time(t, "net/minecraft/client/Minecraft", "tick", "()V", 0);
         time(t, "net/minecraft/client/renderer/GameRenderer", "extract", null, 1);
         time(t, "net/minecraft/client/renderer/LevelRenderer", "render", null, 2);
@@ -127,7 +134,7 @@ public class MehPatch {
         // Moving water and light changes: a picture of them now and then is enough, not 20 times a second
         MethodTypeDesc YN = MethodTypeDesc.of(ConstantDescs.CD_boolean);
         t.put("net/minecraft/client/renderer/texture/TextureAtlas", first("uploadAnimationFrames", b -> b.aload(0).invokestatic(FAST, "sameWater", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifThen(CodeBuilder::return_)));
-        t.put("net/minecraft/client/renderer/Lightmap", first("render", b -> b.invokestatic(FAST, "sameLight", YN).ifThen(CodeBuilder::return_)));
+        t.put("net/minecraft/client/renderer/Lightmap", first("render", b -> b.aload(1).getfield(mc("client.renderer.state.LightmapRenderState"), "needsUpdate", Z).invokestatic(FAST, "sameLight", MethodTypeDesc.of(Z, Z)).ifThen(CodeBuilder::return_)));
         t.merge("com/mojang/renderpearl/backend/opengl/GlCommandEncoder", start().andThen(first("presentTexture", b -> b.aload(3).invokeinterface(ClassDesc.of("com.mojang.renderpearl.api.textures.GpuTextureView"), "texture", MethodTypeDesc.of(ClassDesc.of("com.mojang.renderpearl.api.textures.GpuTexture"))).checkcast(ClassDesc.of("com.mojang.renderpearl.backend.opengl.GlTexture")).invokevirtual(ClassDesc.of("com.mojang.renderpearl.backend.opengl.GlTexture"), "glId", MethodTypeDesc.of(ConstantDescs.CD_int)).aload(3).invokestatic(FAST, "present", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int, ClassDesc.of("com.mojang.renderpearl.api.textures.GpuTextureView"))).ifThen(CodeBuilder::return_))), (x, y) -> x.andThen(y));
         t.put("com/mojang/renderpearl/backend/opengl/GlSurface", first("present", b -> b.invokestatic(FAST, "shown", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifThen(CodeBuilder::return_)));
         time(t, "com/mojang/renderpearl/backend/opengl/GlCommandEncoder", "presentTexture", null, 5);

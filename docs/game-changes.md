@@ -20,7 +20,8 @@ If a change doesn't fit exactly (a different Minecraft version, for example), th
 
 **Playing**
 
-- World and picture share one core: after each world step the picture gets twice as long. So the world can run slower than normal instead of the picture freezing.
+- World and picture share one core. Short world steps (under 35 ms) run right on time. After a longer one the picture gets one and a half times as long, so in a heavy place the world runs slower than normal instead of the picture freezing.
+- The game asks for the time dozens of times per picture, through SDL and a slow bridge to C. It gets Java's own clock instead.
 - Mobs more than 16 blocks away stand still. No ambient particles.
 - All drawing calls go to our renderer first, see [renderer.md](renderer.md).
 - With a menu open, the world behind it is drawn twice a second, see [renderer.md](renderer.md).
