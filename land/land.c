@@ -701,11 +701,11 @@ static volatile int fpsNow = -1;
 static int countOne(void) { static double t0; static int n; double t = clock_ms(); n++; if (!t0) t0 = t; if (t - t0 < 1000) return 0; fpsNow = (int) (n * 1000 / (t - t0) + 0.5); n = 0; t0 = t; return 1; }
 static void counter(char *to, int bpl, int w, int h, int old) {
     static const u16 font[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
-    static int off = -1, was = -1; const int fps = fpsNow; static u32 under[24][72]; int i, x, y, k = 3, d[5], c = 0;
-    if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 80 || h < 30) return;
+    static int off = -1, was = -1; const int fps = fpsNow; static u32 under[24][96]; int i, x, y, k = 3, d[7], c = 0;
+    if (off < 0) { const char *e = getenv("FPS"); off = e && *e == '0'; } if (off || w < 104 || h < 30) return;
     if (old && fps == was) return; was = fps;   /* the same picture and the same number: it is already there */
-    for (y = 0; y < 24; y++) { u32 *o = (u32*) (to + (y + 3) * bpl) + 3; if (old) memcpy(o, under[y], 69 * 4); else memcpy(under[y], o, 69 * 4); } if (fps < 0) return;
-    i = fps > 99999 ? 99999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
+    for (y = 0; y < 24; y++) { u32 *o = (u32*) (to + (y + 3) * bpl) + 3; if (old) memcpy(o, under[y], 93 * 4); else memcpy(under[y], o, 93 * 4); } if (fps < 0) return;
+    i = fps > 9999999 ? 9999999 : fps; do { d[c++] = i % 10; i /= 10; } while (i);
     for (y = 3; y < 3 + 7 * k; y++) { u32 *o = (u32*) (to + y * bpl); for (x = 3; x < 3 + (c * 4 + 1) * k; x++) o[x] = (o[x] >> 2) & 0x3F3F3F; }
     for (i = 0; i < c; i++) for (y = 0; y < 5 * k; y++) { u32 *o = (u32*) (to + (y + 3 + k) * bpl) + 3 + k + i * 4 * k; for (x = 0; x < 3 * k; x++) if (font[d[c - 1 - i]] >> (14 - (y / k * 3 + x / k)) & 1) o[x] = fps >= 20 ? 0x55FF55 : fps >= 10 ? 0xFFFF55 : 0xFF5555; }
 }
@@ -763,4 +763,15 @@ JNIEXPORT jint JNICALL Java_meh_Fast_show(JNIEnv *env, jclass cls, jint tex, jin
     counter(img->data, img->bytes_per_line, w * 2, h * 2, 0); if (soft) done = w * 4096 + h;
     _mm_sfence(); p_XSync(d, False); p_XShmPutImage(d, wi, gc, img, 0, 0, 0, 0, w * 2, h * 2, False); p_XFlush(d); turn = !turn; return 1 | kept;
 #endif
+}
+/* Nothing has changed: count the last picture once more without asking the game to draw at all. On Linux it is sent again, on Windows it is already
+ * there (see shower) and only a new number has to be. 0: not possible, draw normally */
+JNIEXPORT jint JNICALL Java_meh_Fast_same(JNIEnv *env, jclass cls) {
+    if (dead || !done || !win) return 0;
+#ifdef _WIN32
+    if (countOne()) renumber();
+#else
+    if (!dpy || !img) return 0; countOne(); turn = !turn; counter(img->data, img->bytes_per_line, iw, ih, 1); p_XSync(dpy, False); p_XShmPutImage(dpy, win, gc, img, 0, 0, 0, 0, iw, ih, False); p_XFlush(dpy); turn = !turn;
+#endif
+    return 1;
 }

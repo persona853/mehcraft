@@ -145,7 +145,7 @@ public final class Fast {
 
     // ---- counting: how smooth is it?
     private static long lastFrame, worst; private static String worstWhat = ""; private static final long[] BEFORE = new long[16];
-    private static int second, slowest = 9999; private static long secondAt;
+    private static int second, slowest = Integer.MAX_VALUE; private static long secondAt;
     private static int frames, ticks; private static long since;
     private static long tickStart, tickEnd;
     /** The world and the picture share one small processor. Short world steps run right on time, so the world keeps its normal speed.
@@ -183,7 +183,7 @@ public final class Fast {
         if (p != null) { if (p.tickCount != seenTick) { seenTick = p.tickCount; alone = calm && alone(mc, p); }
             still = calm && alone && handOld && hudOld && sameTick && p.getX() == px && p.getY() == py && p.getZ() == pz && !frozen; }
         if (still) { frozen = true; reused++; }
-        if (!frozen) { worldAt = t; if (p != null) { drawnTick = p.tickCount; px = p.getX(); py = p.getY(); pz = p.getZ(); } }
+        if (!frozen) { winW = mc.getWindow().getWidth(); winH = mc.getWindow().getHeight(); worldAt = t; if (p != null) { drawnTick = p.tickCount; px = p.getX(); py = p.getY(); pz = p.getZ(); } }
     }
     private static final boolean REUSE = !Boolean.getBoolean("meh.redraw"); private static boolean still, alone; private static int seenTick = -1, drawnTick = -1, reused; private static double px, py, pz;
     private static boolean alone(Minecraft mc, net.minecraft.client.player.LocalPlayer p) {
@@ -200,16 +200,26 @@ public final class Fast {
     public static boolean hudOld() { return hudOld; }
     /** True: leave the world out this time. */
     public static boolean frozen() { return frozen; }
-    public static void frame() {
+    /** true: nothing has changed and the last picture is already on its way again, the game does not have to draw at all.
+     *  Only without a frame limit, because the limit is part of the drawing. */
+    public static boolean frame() { tick0(); if (!still || !SKIP || !own) return false; Minecraft mc = Minecraft.getInstance(); return skipped = mc.options.framerateLimit().get() >= 260 && mc.getWindow().getWidth() == winW && mc.getWindow().getHeight() == winH && same() != 0; }
+    /** Asking the system for mouse and keyboard news costs more than everything else in a round without drawing. Mice and keyboards report at most about 1000 times a second, so while nothing changes it asks 1000 times a second too. */
+    public static boolean noNews() { idle = false; if (!skipped) return false; skipped = false; long t = System.nanoTime(); if (t - askedAt < 1_000_000L) return idle = true; askedAt = t; return false; }
+    /** The game tells the sound engine in every round where you are, and waking its thread is slow. In a round where nothing can have changed there is nothing to tell. */
+    public static boolean idle() { return idle; }
+    private static boolean idle;
+    private static boolean skipped; private static long askedAt;
+    private static final boolean SKIP = !Boolean.getBoolean("meh.noskip"); private static int winW, winH; private static native int same();
+    private static void tick0() {
         painter = Thread.currentThread(); pixels(); frames++; long t = System.nanoTime(); if (lastFrame != 0 && t - lastFrame > worst) { worst = t - lastFrame; long most = -1; int k = 0; for (int i = 0; i < PART.length; i++) { long x = SPENT[i] - BEFORE[i]; if (x > most) { most = x; k = i; } } worstWhat = PART[k] + " " + most / 1_000_000 + " ms"; }
         System.arraycopy(SPENT, 0, BEFORE, 0, PART.length); lastFrame = t; menuOpen(t); if (since == 0) since = t;
         if (t - secondAt >= 1_000_000_000L) { if (secondAt != 0) slowest = Math.min(slowest, (int) Math.round(second * 1e9 / (t - secondAt))); secondAt = t; second = 0; } second++;
         if (t - since < 10_000_000_000L) return;
         double s = (t - since) / 1e9; Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null) System.out.println(String.format(Locale.ROOT, "[mehfast] fps %.2f, world speed %.0f%%", frames / s, ticks / s * 5) + (reused > 0 ? ", " + 100 * reused / frames + "% unchanged" : "") + ", slowest second " + slowest);
+        if (mc.level != null) System.out.println(String.format(Locale.ROOT, "[mehfast] fps %.2f, world speed %.0f%%", frames / s, ticks / s * 5) + (reused > 0 ? ", " + 100L * reused / frames + "% unchanged" : "") + ", slowest second " + slowest);
         System.out.println(String.format(Locale.ROOT, "[mehfast] world step %.0f ms, longest %.0f ms | slowest picture %.0f ms: %s", stepSum / 1e6 / Math.max(1, ticks), stepMax / 1e6, worst / 1e6, worstWhat)); stepSum = stepMax = worst = 0;
         String w = who(), q = parts(frames); if (mc.level != null) System.out.println("[mehfast] cpu: " + w + "\n[mehfast] ms per picture: " + q);
-        frames = ticks = reused = 0; slowest = 9999; since = t;
+        frames = ticks = reused = 0; slowest = Integer.MAX_VALUE; since = t;
     }
 
     // ---- the picture: in a world it is drawn small and then stretched over the window

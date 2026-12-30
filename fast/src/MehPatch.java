@@ -90,8 +90,10 @@ public class MehPatch {
             public void atStart(CodeBuilder b) { hit("unifont"); b.invokestatic(FAST, "noGlyphs", MethodTypeDesc.of(gp)).dup().ifThen(Opcode.IFNONNULL, CodeBuilder::areturn).pop(); }
             public void accept(CodeBuilder b, CodeElement e) { b.with(e); } }));
         ClassDesc MCC = mc("client.Minecraft");
+        t.put("com/mojang/blaze3d/systems/RenderSystem", first("pollEvents", b -> b.invokestatic(FAST, "noNews", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifThen(CodeBuilder::return_)));
+        t.put("net/minecraft/client/sounds/SoundManager", first("updateSource", b -> b.invokestatic(FAST, "idle", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifThen(CodeBuilder::return_)));
         t.put("net/minecraft/client/Minecraft", door("doWorldLoad", "open", MCC, true).andThen(code(m -> m.methodName().equalsString("runTick"), (b, e) -> {
-            if (e instanceof ConstantInstruction c && Integer.valueOf(10).equals(c.constantValue())) { hit("catch-up steps"); b.iconst_2(); } else b.with(e); })).andThen(first("renderFrame", b -> b.invokestatic(FAST, "frame", MethodTypeDesc.of(ConstantDescs.CD_void)))).andThen(first("onGameLoadFinished", b -> b.invokestatic(FAST, "ready", MethodTypeDesc.of(ConstantDescs.CD_void)))).andThen(fixers()));
+            if (e instanceof ConstantInstruction c && Integer.valueOf(10).equals(c.constantValue())) { hit("catch-up steps"); b.iconst_2(); } else b.with(e); })).andThen(first("renderFrame", b -> b.invokestatic(FAST, "frame", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifThen(CodeBuilder::return_))).andThen(first("onGameLoadFinished", b -> b.invokestatic(FAST, "ready", MethodTypeDesc.of(ConstantDescs.CD_void)))).andThen(fixers()));
         t.put("net/minecraft/client/gui/screens/ConnectScreen", door("startConnecting", "join", MCC, false));
         ClassDesc ST = ClassDesc.of("java.util.stream.Stream"), NI = ClassDesc.of("com.mojang.blaze3d.platform.NativeImage"), I = ConstantDescs.CD_int, Z = ConstantDescs.CD_boolean;
         t.put("net/minecraft/client/renderer/ShaderManager", start().andThen(code(m -> m.methodName().equalsString("loadShader"), (b, e) -> { b.with(e);
@@ -152,7 +154,7 @@ public class MehPatch {
                 o.putNextEntry(new ZipEntry(e.getKey() + ".class")); o.write(n); o.closeEntry();
             }
         }
-        if (done.size() != 51 || done.values().stream().mapToInt(x -> x).sum() != 107) throw new IOException("some changes did not fit: " + done);
+        if (done.size() != 53 || done.values().stream().mapToInt(x -> x).sum() != 109) throw new IOException("some changes did not fit: " + done);
         Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("    changed " + t.size() + " classes: " + done);
     }
